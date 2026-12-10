@@ -3,6 +3,7 @@ from dataclasses import asdict
 from functools import wraps
 from pathlib import Path
 from random import Random
+import json
 import sqlite3
 from threading import RLock
 
@@ -12,6 +13,8 @@ from .statistics import round_preview, summarize
 from .bonuses import symbol_layout
 
 UI = Path(__file__).with_name('ui')
+WINDOW_TITLES = {'zh-Hans':'Lightning Storm · 单机实验室', 'zh-Hant':'Lightning Storm · 單機實驗室',
+                 'en':'Lightning Storm · Local Lab', 'es':'Lightning Storm · Laboratorio local'}
 
 
 def transport(value):
@@ -50,6 +53,14 @@ class GameAPI:
     def __init__(self, directory='saves', *, model=None, seed=None):
         self._directory = Path(directory).resolve()
         self._directory.mkdir(parents=True, exist_ok=True)
+        self._preferences = self._directory/'preferences.json'
+        self._language = 'zh-Hans'
+        try:
+            language=json.loads(self._preferences.read_text(encoding='utf-8')).get('language')
+            if language in ('zh-Hans','zh-Hant','en','es'):
+                self._language=language
+        except (OSError, ValueError, AttributeError):
+            pass
         self._model = model or ApproximateModel(seed=seed)
         self._choices = Random(seed)
         self._features = tuple(self._model.symbols) if hasattr(self._model, 'symbols') else symbol_layout(rng=self._choices)
@@ -58,6 +69,8 @@ class GameAPI:
         self._session = None
         self._pending = None
         self._last = None
+        self._recent = []
+        self._window = None
         self._requests = {}
 
     def _state(self):
@@ -71,9 +84,13 @@ class GameAPI:
                        'effective_stake':0 if p['skipped'] else p['bets'].effective_stake(p['wheel'])}
             if p['phase'] == 'bonus':
                 resolved = p['bonus'].resolved(p['wheel'],p['choice']) if p['bonus'] else ResolvedRound(p['wheel'])
-                pending['presentation'] = {'skipped':p['skipped'],'payload':{'result':asdict(resolved),'bets':asdict(p['bets'])}}
+                pending['presentation'] = {'skipped':p['skipped'],'effective_stake':pending['effective_stake'],
+                                           'payload':{'result':asdict(resolved),'bets':asdict(p['bets'])}}
         return {'state': {'active': self._session is not None, 'pending': pending,
-                          'balance': str(self._session.balance) if self._session else '10000',
+                          'language':self._language,
+                          'balance': str(self._session.balance-(pending['total_bet'] if pending else 0)) if self._session else '10000',
+                          'completed_rounds':self._last['sequence'] if self._last else 0,
+                          'recent_rounds':self._recent,
                           'save_name': self._session.path.name if self._session else None,
                           'can_skip': bool(self._session and not pending and self._session.can_skip()),
                           'base_bets': BASE_BETS, 'last_round': self._last,
@@ -87,6 +104,18 @@ class GameAPI:
         return self._state()
 
     @bridge
+    def set_language(self, language):
+        if language not in ('zh-Hans','zh-Hant','en','es'):
+            raise ValueError('Unsupported language')
+        temporary=self._preferences.with_suffix('.json.tmp')
+        temporary.write_text(json.dumps({'language':language})+'\n',encoding='utf-8')
+        temporary.replace(self._preferences)
+        self._language=language
+        if self._window:
+            self._window.set_title(WINDOW_TITLES[language])
+        return self._state()
+
+    @bridge
     def new_game(self):
         if self._pending:
             raise ValueError('請先完成目前回合與 Bonus 過程。')
@@ -94,6 +123,7 @@ class GameAPI:
             self._session.close()
         self._session = Session(self._directory, model_version=self._model.version)
         self._last, self._requests = None, {}
+        self._recent = []
         return self._state()
 
     @bridge
@@ -156,6 +186,9 @@ class GameAPI:
             result.details['model_configuration'] = self._model.configuration()
         record = self._session.record_round(p['id'], p['bets'], result, skipped=p['skipped'])
         self._requests[p['id']]['choice'] = choice
+        self._recent.append(round_preview(record) | {'payout_base_units':record['payout_base_units'],
+                            'base_bet':p['bets'].base_bet, 'final_summary':result.details.get('final_summary')})
+        self._recent = self._recent[-12:]
         self._last, self._pending = record, None
 
     @bridge
@@ -248,8 +281,9 @@ def run(directory='saves', *, seed=None):
     except ImportError as exc:
         raise SystemExit('請先安裝桌面依賴：py -3.13 -m pip install -r requirements.txt') from exc
     api = GameAPI(directory, seed=seed)
-    window = webview.create_window('Lightning Storm · 單機實驗室', str(UI/'index.html'), js_api=api,
+    window = webview.create_window(WINDOW_TITLES[api._language], str(UI/'index.html'), js_api=api,
                                    width=1440, height=960, min_size=(1050, 740), background_color='#0b1017')
+    api._window = window
     window.events.closed += api._close
     try:
         webview.start(gui='edgechromium', private_mode=True)

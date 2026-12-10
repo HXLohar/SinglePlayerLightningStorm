@@ -35,6 +35,13 @@
       "path": "lightning_storm/ui/assets/lightning-storm.png",
       "tool": "built-in image_gen",
       "transparent_background": true
+    },
+    {
+      "name": "language-globe",
+      "prompt": "Use case: stylized-concept. Asset: one square transparent PNG icon for a language-selection button in a dark steampunk laboratory desktop game. A single polished miniature terrestrial globe, azure blue oceans, emerald green continents, thin latitude-longitude lines, mounted in a subtle brass meridian ring and short brass stand. Bold clear silhouette readable at 40 pixels, premium stylized 3D game art, soft mint rim lighting, centered object occupying most of the canvas with a small transparent margin. No text, no letters, no flags, no logo, no watermark, no background, no drop shadow outside the subject.",
+      "path": "lightning_storm/ui/assets/language-globe.png",
+      "tool": "built-in image_gen",
+      "transparent_background": true
     }
   ],
   "user_asset": {

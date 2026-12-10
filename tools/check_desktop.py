@@ -9,7 +9,7 @@ from pathlib import Path
 import tempfile
 import time
 
-from lightning_storm.app import GameAPI, UI
+from lightning_storm.app import GameAPI, UI, WINDOW_TITLES
 from lightning_storm.bonuses import battery_charger, fireball, hot_spot, lightning_storm, monster_mash
 from lightning_storm.core import WheelResult
 
@@ -20,10 +20,10 @@ class Fixtures:
         board = [3]*108
         board[10] = 100
         self.bonuses = [
-            battery_charger([('Global',2)]+[('Regular',v) for v in (5,10,15,20,25,30,40,50,100)],['green','green']),
+            battery_charger([('Regular',5),('Global',2)]+[('Regular',v) for v in (5,10,15,20,30,40,50,100)],['red','green','green']),
             monster_mash([('Regular',12),('Special',2),('Regular',4)]),
             fireball([None]+[5]*148,[0,1]),
-            hot_spot(board,[r*9+c for r in range(3) for c in range(3)]),
+            hot_spot(board,[r*9+c for r in range(3) for c in range(3)],boost=2),
             lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)]),
             None]
         self.count = 0
@@ -39,8 +39,8 @@ class Fixtures:
         self.number_order = tuple((i+self.count)%20+1 for i in range(20))
         assignments = [None]*20
         for i,(number,name) in enumerate(zip(self.number_order,self.symbols)):
-            assignments[number-1] = (name,2 if i==1 else 1)
-        return (WheelResult(self.number_order[self.symbols.index(bonus.bonus)],bonus.bonus) if bonus else WheelResult(),bonus,assignments)
+            assignments[number-1] = (name,bonus.boost if bonus and i==self.symbols.index(bonus.bonus) else 2 if i==1 else 1)
+        return (WheelResult(self.number_order[self.symbols.index(bonus.bonus)],bonus.bonus,bonus.boost) if bonus else WheelResult(),bonus,assignments)
 
 
 CHECKS = r"""
@@ -50,10 +50,19 @@ CHECKS = r"""
  window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
  const assert=(v,name)=>{if(!v)throw Error(name);checks.push(name);};
  const until=async predicate=>{for(let i=0;i<450;i++){if(predicate())return;await new Promise(r=>setTimeout(r,40));}throw Error('UI timeout');};
+ const changeLanguage=async locale=>{document.getElementById('language-picker').click();if(!document.getElementById('language-dialog').open)throw Error('language dialog did not open');document.querySelector('[data-language="'+locale+'"]').click();await until(()=>!busy&&language===locale&&!document.getElementById('language-dialog').open);};
  const click=async(id,predicate)=>{document.getElementById(id).click();await until(()=>!busy&&predicate());};
  try{
   await until(()=>state&&!busy);
+  assert(document.getElementById('history-tab').disabled,'statistics unavailable before the first completed round');
+  for(const locale of ['zh-Hant','es','zh-Hans','en']){await changeLanguage(locale);assert(document.getElementById('spin').textContent.includes(t('spin')),'static UI translated: '+locale);}
+  assert(document.querySelectorAll('#language-options [data-language]').length===4,'four selectable languages');
+  const translatedBody=document.body.cloneNode(true);translatedBody.querySelectorAll('#language-dialog,pre,script').forEach(node=>node.remove());
+  assert(!/[\u3400-\u9fff]/.test(translatedBody.textContent),'English UI has no untranslated Chinese text');
+  assert(document.querySelector('#language-picker img').naturalWidth>0,'generated globe icon loads from local assets');
+  assert(document.getElementById('recent-panel').parentElement.classList.contains('center-column')&&document.getElementById('recent-panel').nextElementSibling.classList.contains('arena'),'recent rounds sit directly above the middle Storm Lab section');
   await click('new-game',()=>state.active);
+  await showHistory();assert(document.getElementById('history-view').hidden,'empty new game cannot open statistics');
   assert(document.getElementById('model-rtp').textContent.includes('95.13%'),'rules show the calibrated model RTP');
   const fixedLayout=JSON.stringify(state.wheel_features);
   const initialNumbers=JSON.stringify(state.wheel_numbers);
@@ -66,10 +75,17 @@ CHECKS = r"""
   document.querySelector('[data-remove="0"]').click();assert(chipBets[0]===0n&&document.querySelector('[data-remove="0"]').hidden,'red x removes the whole position');
   document.getElementById('chip-picker').click();document.querySelector('[data-chip="20"]').click();document.getElementById('full-cover').click();
   assert(document.getElementById('wager').textContent.includes('610'),'full cover costs 610');
-  await click('spin',()=>state.last_round?.sequence===1);
+  document.getElementById('spin').click();await until(()=>state.pending?.phase==='wheel');
+  assert(state.balance==='9390'&&document.getElementById('balance').textContent==='9,390','wager deducted and displayed before wheel animation');
+  await until(()=>!busy&&state.last_round?.sequence===1);
   assert(document.querySelectorAll('#stage .battery').length===10,'Battery renders all ten cells');
   assert(state.last_round.payout===200,'Battery Double pays exactly once');
-  assert(lastFeaturePresentation.decisions.length===2&&lastFeaturePresentation.duration_ms>=490,'Battery animates each decision for a quarter second');
+  assert(lastFeaturePresentation.decisions.length===3&&lastFeaturePresentation.duration_ms>=1490,'Battery spins for half a second per decision');
+  assert(document.querySelectorAll('#stage .battery-wheel-sector.green').length===2&&document.querySelectorAll('#stage .battery-wheel-sector.red').length===6,'Battery wheel has two green and six red slices');
+  assert(lastFeaturePresentation.sectors[0]!==0&&lastFeaturePresentation.sectors.slice(1).every(v=>v===0||v===4),'Battery wheel lands on saved red and green decisions');
+  assert(!document.querySelector('#stage .event-log'),'Battery text log removed');
+  assert(document.querySelector('#stage .settlement-text').textContent.includes('You won 200 PTS'),'participating Bonus footer shows exact points');
+  assert(document.querySelectorAll('#recent-rounds .recent-round').length===1,'recent outcomes appear at the top');
   const wheelRect=document.querySelector('.wheel-shell').getBoundingClientRect(),overlayRect=document.querySelector('#stage.feature-overlay').getBoundingClientRect();
   assert(overlayRect.top<wheelRect.bottom&&overlayRect.bottom>wheelRect.top,'Bonus overlays the wheel region');
   assert(Object.values(artwork).every(img=>img.complete&&img.naturalWidth>0),'all six local PNG icons load');
@@ -81,10 +97,12 @@ CHECKS = r"""
   assert(document.querySelectorAll('#stage .reel').length===3,'Monster renders three reels');
   assert(state.last_round.payout===640,'Monster +12 x2 +4 pays 32x');
   assert(lastFeaturePresentation.settled.join(',')==='0,1,2'&&lastFeaturePresentation.duration_ms>=890,'Monster settles one reel every 0.3 seconds');
-  assert(document.querySelector('#stage .multiplicative').textContent==='×2','Special shows a gold multiplier');
+  assert(document.querySelector('#stage .landed .multiplicative').textContent==='×2','Special shows a gold multiplier');
+  assert(lastFeaturePresentation.strip_lengths.every(n=>n>16)&&document.querySelectorAll('#stage .virtual-strip').length===3,'Monster uses full virtual reel strips');
   await click('spin',()=>state.last_round?.sequence===3);
   assert(!!document.querySelector('#stage canvas'),'Fireball canvas renders');
-  assert(document.querySelector('#stage .event-log').textContent.includes('Double'),'Fireball rethrow visible');
+  assert(document.querySelector('#stage .event-log').textContent.includes('throw again'),'Fireball rethrow visible');
+  assert(!/pocket|landing/i.test(document.querySelector('#stage').textContent),'Fireball does not display the landing pocket');
   assert(state.last_round.payout===200,'Fireball Double not paid as a standalone award');
   assert(lastFeaturePresentation.preview_visits===20&&lastFeaturePresentation.landings.length===2&&lastFeaturePresentation.duration_ms>=4400,'Fireball shows ten passing results per toss before landing');
   await click('spin',()=>!!state.pending);
@@ -98,12 +116,17 @@ CHECKS = r"""
   assert((await window.pywebview.api.get_state()).state.last_round.sequence===3,'Bonus remains unsettled during reveal');
   await until(()=>!busy&&!state.pending);
   assert(document.querySelectorAll('#stage .double').length===9,'Hot Spot shows exactly nine doubled cells');
-  assert(lastFeaturePresentation.revealed_values.join(',')==='3,100','Hot Spot reveals distinct values in ascending order');
+  assert(lastFeaturePresentation.revealed_values.join(',')==='6,200','Hot Spot reveals distinct values in ascending order');
   assert(valueColor(3,3,200)==='#2b7ce0'&&valueColor(200,3,200)==='#e7393f','Hot Spot colors interpolate from blue to red');
-  assert(state.last_round.payout===4000,'Hot Spot chosen cell settles');
+  assert(state.last_round.payout===16000,'Hot Spot chosen cell settles with boost and X Chaser');
+  assert(lastFeaturePresentation.reveal_times[1]-lastFeaturePresentation.reveal_times[0]>=290&&lastFeaturePresentation.double_time-lastFeaturePresentation.reveal_times.at(-1)>=990,'Hot Spot waits 0.3 seconds between groups and one second before x2');
+  assert(document.querySelector('#stage .bonus-boost').textContent==='X2','boost shown in a large gold label');
+  for(const locale of ['zh-Hans','zh-Hant','es','en']){await changeLanguage(locale);assert(document.querySelector('#stage .settlement-text').textContent.includes(t('youWon',{amount:'16,000'}))&&document.querySelector('#stage .bonus-title').textContent.includes(names.HotSpot),'Bonus results translated: '+locale);}
   const closeFeature=document.querySelector('#stage .close-feature'),closeRect=closeFeature.getBoundingClientRect();
-  assert(closeRect.top>=document.querySelector('#stage').getBoundingClientRect().top&&closeRect.top<innerHeight,'completed Bonus close button is immediately visible');
-  closeFeature.click();assert(!document.getElementById('stage').classList.contains('feature-overlay'),'completed Bonus can uncover the wheel');
+  const stageRect=document.querySelector('#stage').getBoundingClientRect(),footerRect=document.querySelector('#stage .bonus-settlement').getBoundingClientRect();
+  assert(Math.abs(footerRect.height/document.getElementById('stage').clientHeight-.25)<.02,'bottom quarter reserved for settlement');
+  assert(Math.abs((closeRect.left+closeRect.width/2)-(stageRect.left+stageRect.width/2))<3&&closeRect.top>stageRect.top+stageRect.height*.75,'close button centered at the bottom');
+  document.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true}));assert(!document.getElementById('stage').classList.contains('feature-overlay'),'completed Bonus can uncover the wheel');
   await click('spin',()=>!!state.pending);
   assert(document.querySelectorAll('#stage [data-choice]').length===3,'Storm has three hidden choices');
   document.querySelector('#stage [data-choice="2"]').click();await until(()=>!busy&&!state.pending);
@@ -112,9 +135,13 @@ CHECKS = r"""
   assert(state.last_round.payout===8000,'Storm merges original and Chaser stakes');
   await click('spin',()=>state.last_round?.sequence===6);
   assert(document.getElementById('stage').textContent.includes('Evo Leaf')&&!!document.querySelector('#stage img[src="assets/EvoLeaf.png"]'),'Leaf uses the user provided EvoLeaf image');
+  assert(document.querySelectorAll('#recent-rounds .recent-round').length===6,'recent history includes completed rounds');
   const balance=state.balance;
   for(let n=7;n<=11;n++)await click('skip',()=>state.last_round?.sequence===n);
   assert(state.balance===balance&&state.last_round.skipped,'skips reveal results without money movement');
+  assert(document.querySelector('#stage .not-participating').textContent==='Not participating','skipped Bonus has a red nonparticipation label');
+  assert(/30×.*300×: You did not participate/.test(document.querySelector('#stage .settlement-text').textContent),'unplayed Storm footer shows final multiplier range');
+  assert(document.querySelectorAll('#recent-rounds .recent-round small').length>=2,'recent Hot Spot and Storm include means');
   assert(JSON.stringify(state.wheel_features)!==fixedLayout,'feature positions reshuffle across spins');
   const numbered=state.last_round.payload.result.details.wheel_assignments;
   assert(state.wheel_numbers.every((number,i)=>numbered[number-1][0]===state.wheel_features[i]),'number permutation preserves physical feature positions');
@@ -122,7 +149,12 @@ CHECKS = r"""
   await click('history-tab',()=>!!historyData);
   assert(historyData.summary.paid_rounds===6&&historyData.summary.skipped_rounds===5,'statistics exclude skip wagers');
   assert(document.querySelectorAll('#balance-chart svg').length===1,'balance chart renders');
-  assert(document.querySelectorAll('#balance-chart [stroke-dasharray="7 5"]').length===3,'three dashed hypothetical timelines render');
+  for(const locale of ['zh-Hans','zh-Hant','es','en']){await changeLanguage(locale);assert(document.querySelector('#save-picker option:checked').textContent.includes(t('current'))&&document.querySelector('#stats-cards').textContent.includes(t('totalWager')),'statistics and save picker translated: '+locale);}
+  assert(document.querySelectorAll('#balance-chart [stroke-dasharray="7 5"]').length===1&&!!document.querySelector('[data-timeline="mean"]'),'only mean timeline displayed by default');
+  document.querySelector('[data-timeline-toggle="best"]').click();document.querySelector('[data-timeline-toggle="worst"]').click();
+  assert(document.querySelectorAll('#balance-chart [stroke-dasharray="7 5"]').length===3,'three checkboxes independently enable timelines');
+  document.querySelector('[data-timeline-toggle="mean"]').click();assert(!document.querySelector('[data-timeline="mean"]'),'mean checkbox hides its line');
+  document.querySelector('[data-timeline-toggle="mean"]').click();
   assert(document.querySelector('#balance-chart svg').dataset.yMin==='0','chart y axis starts at zero');
   assert(Number(document.querySelector('#balance-chart svg').dataset.yMax)>=12000,'chart top is at least 12000');
   document.querySelector('[data-round="4"]').click();await until(()=>!busy&&document.getElementById('detail-title').textContent.startsWith('#4'));
@@ -132,6 +164,8 @@ CHECKS = r"""
   assert(document.querySelectorAll('#history-rows tr').length===5,'skip filter correct');
   await click('new-game',()=>state.balance==='10000'&&!state.last_round);
   assert(document.getElementById('history-view').hidden,'new game returns to play');
+  assert(document.getElementById('save-picker').value===state.save_name&&!historyData,'new game selects its current save for subsequent statistics');
+  assert(document.getElementById('history-tab').disabled&&document.querySelectorAll('#recent-rounds .recent-round').length===0,'new game clears recent outcomes and locks statistics');
   assert(state.wheel_features.length===20,'new sessions retain twenty feature sectors');
   chipBets[0]=9007199254740993n*20n;updateWager();
   assert(document.getElementById('wager').textContent.includes('180,143,985,094,820,450'),'BigInt wager remains exact');
@@ -142,6 +176,15 @@ CHECKS = r"""
   try{await click('spin',()=>state.last_round?.sequence===1);}finally{animateWheel=realAnimation;}
   assert(document.getElementById('stage').textContent.includes('Evo Leaf'),'interrupted animation still reveals the locked round');
   assert(state.balance==='9390','interrupted animation does not charge twice or lose settlement');
+  await click('history-tab',()=>!!historyData);assert(historyData.name===state.save_name,'statistics opens the current new save after its first round');
+  document.getElementById('back-play').click();
+  for(let n=2;n<=13;n++){
+    const response=await api('start_round','recent-'+n,bets(),n<=6);
+    let next=await api('reveal_wheel',response.state.pending.id);
+    if(next.state.pending.phase==='choice')next=await api('choose',next.state.pending.id,0);
+    renderState((await api('complete_round',next.state.pending.id)).state);
+  }
+  assert(state.recent_rounds.length===12&&document.querySelectorAll('#recent-rounds .recent-round').length===12&&state.recent_rounds[0].sequence===2,'recent history keeps exactly the latest twelve rounds');
   const resources=performance.getEntriesByType('resource').map(r=>r.name);
   assert(resources.every(url=>url.startsWith(location.origin+'/')),'all UI resources local');
   assert(errors.length===0,'no JavaScript errors or unhandled rejections');
@@ -158,6 +201,7 @@ def main():
         api=GameAPI(directory,model=Fixtures(),seed=42)
         window=webview.create_window('Lightning Storm · UI Smoke',str(UI/'index.html'),js_api=api,
                                     width=1440,height=960,min_size=(1050,740),background_color='#0b1017')
+        api._window=window
         def check():
             try:
                 for _ in range(200):
@@ -174,11 +218,15 @@ def main():
                 else:
                     result.update(ok=False,error='Desktop check timeout')
                 if result.get('ok'):
+                    title_ok=window.title==WINDOW_TITLES['en']
+                    result['checks'].append('native window title follows the selected language' if title_ok else 'native title mismatch')
+                    result['ok']=bool(title_ok)
                     window.resize(1050,740)
                     time.sleep(.3)
-                    fits=window.evaluate_js('document.documentElement.scrollWidth <= innerWidth')
-                    result['checks'].append('1050 x 740 window has no horizontal overflow' if fits else 'horizontal overflow')
-                    result['ok']=bool(fits)
+                    for locale in ('zh-Hans','zh-Hant','en','es'):
+                        fits=window.evaluate_js("language="+json.dumps(locale)+";applyLanguage();document.documentElement.scrollWidth <= innerWidth")
+                        result['checks'].append('1050 x 740 has no horizontal overflow: '+locale if fits else 'horizontal overflow: '+locale)
+                        result['ok']=bool(fits) and result['ok']
             except Exception as exc:
                 result.update(ok=False,error=str(exc))
             finally:

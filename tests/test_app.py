@@ -3,7 +3,7 @@ from dataclasses import asdict
 import tempfile
 import unittest
 
-from lightning_storm.app import GameAPI, transport
+from lightning_storm.app import GameAPI, transport, WINDOW_TITLES
 from lightning_storm.bonuses import hot_spot, lightning_storm
 from lightning_storm.core import Bets, WheelResult, read_session
 
@@ -47,7 +47,7 @@ class AppTests(unittest.TestCase):
         state = self.api.start_round('one',self.bets)['state']
         self.assertNotIn('options',str(state['pending']))
         self.assertIsNone(state['last_round'])
-        self.assertEqual(state['balance'],'10000')
+        self.assertEqual(state['balance'],'9390')
         self.assertFalse(self.api.new_game()['ok'])
         self.assertFalse(self.api.start_round('other',self.bets)['ok'])
         self.api.start_round('one',self.bets)
@@ -59,7 +59,7 @@ class AppTests(unittest.TestCase):
         self.assertFalse(self.api.choose('one',108)['ok'])
         presenting=self.api.choose('one',0)['state']
         self.assertEqual(presenting['pending']['phase'],'bonus')
-        self.assertEqual(presenting['balance'],'10000')
+        self.assertEqual(presenting['balance'],'9390')
         self.assertIsNone(presenting['last_round'])
         self.assertFalse(self.api.start_round('early',self.bets)['ok'])
         settled = self.api.complete_round('one')['state']
@@ -77,11 +77,50 @@ class AppTests(unittest.TestCase):
         revealed=self.api.reveal_wheel('leaf')['state']
         self.assertEqual(revealed['pending']['phase'],'bonus')
         self.assertIn('presentation',revealed['pending'])
-        self.assertEqual(revealed['balance'],'10000')
+        self.assertEqual(revealed['balance'],'9390')
         self.assertFalse(self.api.start_round('early',self.bets)['ok'])
         settled=self.api.complete_round('leaf')['state']
         self.assertEqual(settled['balance'],'9390')
         self.assertEqual(self.api.complete_round('leaf')['state'],settled)
+
+    def test_pending_wager_is_reserved_once_and_payout_added_at_completion(self):
+        started=self.api.start_round('reserved',self.bets)['state']
+        self.assertEqual(started['balance'],'9390')
+        self.assertEqual(self.api.start_round('reserved',self.bets)['state']['balance'],'9390')
+        self.assertEqual(self.api.get_state()['state']['balance'],'9390')
+        settled=self.settle('reserved')['state']
+        self.assertEqual(settled['balance'],'9510')
+        archive=read_session(self.api._session.path)
+        self.assertEqual(archive['session']['balance'],9510)
+        self.assertEqual(len(archive['rounds']),1)
+        self.assertEqual(archive['rounds'][0]['balance_before'],10000)
+        self.assertEqual(archive['rounds'][0]['total_bet'],610)
+
+    def test_recent_rounds_are_limited_to_twelve_and_reset_for_new_game(self):
+        self.model.bonus=None
+        bets=asdict(Bets.from_numbers({1:1}))
+        for i in range(13):
+            self.api.start_round(str(i),bets)
+            self.settle(str(i))
+        state=self.api.get_state()['state']
+        self.assertEqual(state['completed_rounds'],13)
+        self.assertEqual([r['sequence'] for r in state['recent_rounds']],list(range(2,14)))
+        self.assertTrue(all(r['net']==-20 and r['payout_base_units']==0 for r in state['recent_rounds']))
+        fresh=self.api.new_game()['state']
+        self.assertEqual(fresh['completed_rounds'],0)
+        self.assertEqual(fresh['recent_rounds'],[])
+
+    def test_language_preference_is_validated_and_survives_restart(self):
+        from types import SimpleNamespace
+        titles=[]
+        self.api._window=SimpleNamespace(set_title=titles.append)
+        for language in ('zh-Hans','zh-Hant','en','es'):
+            self.assertEqual(self.api.set_language(language)['state']['language'],language)
+            self.assertEqual(titles[-1],WINDOW_TITLES[language])
+        self.assertFalse(self.api.set_language('unsupported')['ok'])
+        reopened=GameAPI(self.temp.name,model=FixedModel())
+        self.assertEqual(reopened.get_state()['state']['language'],'es')
+        reopened._close()
 
     def test_selected_choice_survives_close_during_presentation(self):
         self.api.start_round('chosen',self.bets)

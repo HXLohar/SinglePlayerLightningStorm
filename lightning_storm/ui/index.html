@@ -1,61 +1,68 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hans">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
   <title>Lightning Storm · 單機實驗室</title>
   <link rel="stylesheet" href="style.css">
+  <script src="i18n.js" defer></script>
   <script src="presentations.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
   <header>
-    <div class="brand"><span class="bolt">ϟ</span><div>LIGHTNING <b>STORM</b><small>單機實驗室 <span>／ LOCAL PLAY</span></small></div></div>
-    <nav aria-label="主選單"><button id="play-tab" class="tab active">遊玩</button><button id="history-tab" class="tab">統計與回顧</button></nav>
-    <div class="bank"><small>可用餘額</small><strong id="balance">10,000</strong><span>PTS</span></div>
-    <button id="new-game" class="quiet">＋ 新遊戲</button>
+    <div class="brand"><span class="bolt">ϟ</span><div>LIGHTNING <b>STORM</b><small><span data-i18n="lab">單機實驗室 </span> ／ <span data-i18n="localPlay">／ LOCAL PLAY</span></small></div></div>
+    <nav data-i18n-aria="menu"><button id="play-tab" class="tab active" data-i18n="play">遊玩</button><button id="history-tab" disabled class="tab" data-i18n="history">統計與回顧</button></nav>
+    <button id="language-picker" class="language-globe" aria-haspopup="dialog" data-i18n-aria="language"><img src="assets/language-globe.png" alt="" aria-hidden="true"></button>
+    <div class="bank"><small data-i18n="balance">可用餘額</small><strong id="balance">10,000</strong><span>PTS</span></div>
+    <button id="new-game" class="quiet" data-i18n="newGame">＋ 新遊戲</button>
   </header>
-  <div class="notice"><span class="dot"></span>本地單機 · 近似數值模型 <span id="save-label">開始新遊戲，每次從 10,000 分出發</span></div>
+  <div class="notice"><span class="dot"></span><span data-i18n="modelNotice">本地單機 · 近似數值模型 </span><span id="save-label" data-i18n="startHint">開始新遊戲，每次從 10,000 分出發</span></div>
+
   <main id="play-view">
     <section class="panel betting" aria-labelledby="bet-heading">
-      <div class="section-head"><div><small>01 / PLACE YOUR BETS</small><h2 id="bet-heading">配置下注</h2></div><span class="pill">自由選號</span></div>
-      <div class="bet-tools"><span>籌碼面額 <small>CHIP VALUE</small></span><button id="chip-picker" aria-haspopup="dialog"><span id="chip-value">20</span> <span>▾</span></button></div>
-      <div class="quick"><button id="full-cover">全包</button><button id="odd-bets">所有奇數</button><button id="even-bets">所有偶數</button><button id="clear-bets">清空</button></div>
+      <div class="section-head"><div><small data-i18n="placeBets">01 / PLACE YOUR BETS</small><h2 id="bet-heading" data-i18n="placeBets">配置下注</h2></div><span class="pill" data-i18n="freeChoice">自由選號</span></div>
+      <div class="bet-tools"><span><span data-i18n="chip">籌碼面額 </span><small data-i18n="chip">CHIP VALUE</small></span><button id="chip-picker" aria-haspopup="dialog"><span id="chip-value">20</span> <span>▾</span></button></div>
+      <div class="quick"><button id="full-cover" data-i18n="fullCover">全包</button><button id="odd-bets" data-i18n="odd">所有奇數</button><button id="even-bets" data-i18n="even">所有偶數</button><button id="clear-bets" data-i18n="clear">清空</button></div>
       <div id="number-bets" class="number-grid"></div>
-      <div class="chaser-title">CHASERS <span>命中時合併有效下注</span></div>
+      <div class="chaser-title"><span data-i18n="chasers">CHASERS </span><span data-i18n="mergeStakes">命中時合併有效下注</span></div>
       <div id="chaser-bets"></div>
-      <div class="wager"><span>本回合總下注<small id="wager-units">30.5 × base bet</small></span><strong id="wager">610<small> PTS</small></strong></div>
-      <button id="spin" class="primary" disabled>開始回合 <span>→</span></button>
-      <button id="skip" class="skip" disabled>跳過本回合</button>
-      <p class="fine" id="skip-hint">最多連跳 5 次；任意 20 回合最多跳過 10 次</p>
+      <div class="wager"><span><span data-i18n="wager">本回合總下注</span><small id="wager-units">30.5 × base bet</small></span><strong id="wager">610<small> PTS</small></strong></div>
+      <button id="spin" class="primary" disabled><span data-i18n="spin">開始回合 →</span></button>
+      <button id="skip" class="skip" disabled data-i18n="skip">跳過本回合</button>
+      <p class="fine" id="skip-hint" data-i18n="skipHint">最多連跳 5 次；任意 20 回合最多跳過 10 次</p>
     </section>
+    <div class="center-column">
+      <section id="recent-panel" class="recent-panel" aria-labelledby="recent-heading"><small id="recent-heading" data-i18n="recent"></small><div id="recent-rounds" class="recent-rounds"></div></section>
     <section class="panel arena" aria-labelledby="arena-heading">
-      <div class="section-head"><div><small>02 / THE STORM LAB</small><h2 id="arena-heading">等待下一場風暴</h2></div><span id="round-tag" class="pill">READY</span></div>
-      <div class="wheel-shell"><div class="wheel-pointer" aria-hidden="true"></div><canvas id="roulette" width="1000" height="1000" role="img" aria-label="每局重排的三十九格轉盤"></canvas><div class="wheel-hub"><span>ϟ</span><small>LIGHTNING</small><b>STORM</b></div></div>
-      <p id="wheel-status" class="wheel-status" role="status">每局依序重設 Bonus、配置 boost、旋轉</p>
-      <div id="stage" class="stage"><div class="welcome"><div class="storm-mark">ϟ</div><small>CHOOSE. SPIN. DISCOVER.</small><h1>風暴，由此開始。</h1><p>選擇你的號碼與 Chaser，<br>探索五種 Bonus 的不同結果。</p><button id="welcome-new" class="primary">開始新遊戲 →</button></div></div>
+      <div class="section-head"><div><small data-i18n="stormLab">02 / THE STORM LAB</small><h2 id="arena-heading" data-i18n="waiting">等待下一場風暴</h2></div><span id="round-tag" class="pill" data-i18n="ready">READY</span></div>
+      <div class="wheel-shell"><div class="wheel-pointer" aria-hidden="true"></div><canvas id="roulette" width="1000" height="1000" role="img" data-i18n-aria="wheelLabel"></canvas><div class="wheel-hub"><span>ϟ</span><small>LIGHTNING</small><b>STORM</b></div></div>
+      <p id="wheel-status" class="wheel-status" role="status" data-i18n="wheelHelp">每局依序重設 Bonus、配置 boost、旋轉</p>
+      <div id="stage" class="stage"><div class="welcome"><div class="storm-mark">ϟ</div><small data-i18n="welcome">CHOOSE. SPIN. DISCOVER.</small><h1 data-i18n="waiting">風暴，由此開始。</h1><p data-i18n="welcome"></p><button id="welcome-new" class="primary" data-i18n="newGame">開始新遊戲 →</button></div></div>
       <div id="feature-legend" class="legend"></div>
     </section>
+    </div>
     <aside class="panel results" aria-labelledby="result-heading">
-      <div class="section-head"><div><small>03 / ROUND RESULT</small><h2 id="result-heading">回合結果</h2></div></div>
-      <div id="result"><div class="empty"><span>—</span><p>每個結果都會記錄在本次存檔。<br>跳過的回合也能查看完整結果。</p></div></div>
-      <details class="rules"><summary>玩法與結算</summary><p>號碼注額＝累計籌碼面額。Storm Chaser 費用為有效注額 ×2.7，在當局 Storm 號碼代投；X Chaser 費用為有效注額 ×7.8，在當局每個 boost 號碼各代投。命中時與原注合併。</p><p>派彩＝有效注額 × 最終倍率，不另退本金。金額不封頂；Storm 倍率上限 20,000×，其餘 10,000×。Evo Leaf 不可下注。</p><p id="model-rtp">目前為歷史校準的近似模型，部分生成機率未公開。</p></details>
+      <div class="section-head"><div><small data-i18n="result">03 / ROUND RESULT</small><h2 id="result-heading" data-i18n="result">回合結果</h2></div></div>
+      <div id="result"><div class="empty"><span>—</span><p data-i18n="recordHint"></p></div></div>
+      <details class="rules"><summary data-i18n="rules">玩法與結算</summary><p data-i18n="rulesStakes">號碼注額＝累計籌碼面額。Storm Chaser 費用為有效注額 ×2.7，在當局 Storm 號碼代投；X Chaser 費用為有效注額 ×7.8，在當局每個 boost 號碼各代投。命中時與原注合併。</p><p data-i18n="rulesPayout">派彩＝有效注額 × 最終倍率，不另退本金。金額不封頂；Storm 倍率上限 20,000×，其餘 10,000×。Evo Leaf 不可下注。</p><p id="model-rtp" data-i18n="modelDescription">目前為歷史校準的近似模型，部分生成機率未公開。</p></details>
     </aside>
   </main>
   <section id="history-view" hidden>
-    <div class="history-heading"><div><small>SESSION ARCHIVE / REVIEW ONLY</small><h1>每一場風暴，都有跡可循。</h1></div><div class="archive-picker"><label for="save-picker">選擇存檔</label><select id="save-picker"></select><button id="refresh-history" class="quiet">重新整理</button><button id="back-play" class="quiet">返回遊玩 →</button></div></div>
-    <p id="archive-note" class="fine">存檔僅供回顧；新遊戲另建 session。</p>
+    <div class="history-heading"><div><small data-i18n="archive">SESSION ARCHIVE / REVIEW ONLY</small><h1 data-i18n="archiveTitle">每一場風暴，都有跡可循。</h1></div><div class="archive-picker"><label for="save-picker" data-i18n="chooseSave">選擇存檔</label><select id="save-picker"></select><button id="refresh-history" class="quiet" data-i18n="refresh">重新整理</button><button id="back-play" class="quiet" data-i18n="back">返回遊玩 →</button></div></div>
+    <p id="archive-note" class="fine" data-i18n="archive">存檔僅供回顧；新遊戲另建 session。</p>
     <div id="stats-cards" class="stats-cards"></div>
     <div id="distribution-summary" class="distribution-summary"></div>
-    <div class="panel chart-panel"><div class="section-head"><div><small>BANKROLL / ROUND BY ROUND</small><h2>餘額走勢</h2></div><span id="chart-hover" class="chart-hover">移動游標查看每回合餘額</span></div><div class="chart-legend"><span class="actual">實際餘額</span><span class="best">┄ 最佳</span><span class="mean">┄ 均值</span><span class="worst">┄ 最差</span></div><div id="balance-chart"></div><p id="timeline-note" class="fine">假想線沿用實際下注與跳過，只替換 Hot Spot／Storm 的結果。</p></div>
-    <div class="history-columns"><div class="panel history-list"><div class="section-head"><div><small>COMPLETE ROUND LEDGER</small><h2>逐回合明細</h2></div><div class="filters"><select id="kind-filter" aria-label="下注或跳過"><option value="all">全部回合</option><option value="paid">已下注</option><option value="skipped">已跳過</option></select><select id="bonus-filter" aria-label="Bonus 篩選"><option value="all">全部結果</option><option value="Leaf">Evo Leaf</option><option value="BatteryCharger">Battery Charge</option><option value="MonsterMash">Monster Mash</option><option value="Fireball">Fireball</option><option value="HotSpot">Hot Spot</option><option value="StormBonus">Lightning Storm</option></select></div></div>
-      <div class="table-scroll"><table><thead><tr><th>回合</th><th>結果</th><th>下注</th><th>派彩</th><th>淨損益</th><th>餘額</th></tr></thead><tbody id="history-rows"></tbody></table></div>
-      <div class="pagination"><button id="prev-page">← 上一頁</button><span id="page-label"></span><button id="next-page">下一頁 →</button></div>
-    </div><aside class="panel archive-detail"><div class="section-head"><div><small>ROUND EXPLORER</small><h2 id="detail-title">選擇一個回合</h2></div></div><div id="detail-metrics"></div><div id="detail-stage" class="stage"><p class="pending-copy">點選左側回合，查看完整盤面與結果。<br>跳過回合也保留全部明細。</p></div><details class="trace" style="margin:18px"><summary>完整原始明細</summary><pre id="detail-json"></pre></details></aside></div>
+    <div class="panel chart-panel"><div class="section-head"><div><small data-i18n="chart">BANKROLL / ROUND BY ROUND</small><h2 data-i18n="chart">餘額走勢</h2></div><span id="chart-hover" class="chart-hover" data-i18n="chartHint">移動游標查看每回合餘額</span></div><div class="chart-legend"><span class="actual" data-i18n="actual"></span><label class="best"><input type="checkbox" data-timeline-toggle="best"><span data-i18n="best"></span></label><label class="mean"><input type="checkbox" data-timeline-toggle="mean" checked><span data-i18n="mean"></span></label><label class="worst"><input type="checkbox" data-timeline-toggle="worst"><span data-i18n="worst"></span></label></div><div id="balance-chart"></div><p id="timeline-note" class="fine"></p></div>
+    <div class="history-columns"><div class="panel history-list"><div class="section-head"><div><small data-i18n="ledger">COMPLETE ROUND LEDGER</small><h2 data-i18n="ledger">逐回合明細</h2></div><div class="filters"><select id="kind-filter" data-i18n-aria="allRounds"><option value="all" data-i18n="allRounds">全部回合</option><option value="paid" data-i18n="paid">已下注</option><option value="skipped" data-i18n="skipped">已跳過</option></select><select id="bonus-filter" data-i18n-aria="allResults"><option value="all" data-i18n="allResults">全部結果</option><option value="Leaf" data-i18n="Leaf">Evo Leaf</option><option value="BatteryCharger" data-i18n="BatteryCharger">Battery Charge</option><option value="MonsterMash" data-i18n="MonsterMash">Monster Mash</option><option value="Fireball" data-i18n="Fireball">Fireball</option><option value="HotSpot" data-i18n="HotSpot">Hot Spot</option><option value="StormBonus" data-i18n="StormBonus">Lightning Storm</option></select></div></div>
+      <div class="table-scroll"><table><thead><tr><th data-i18n="round">回合</th><th data-i18n="result">結果</th><th data-i18n="wager">下注</th><th data-i18n="payout">派彩</th><th data-i18n="net">淨損益</th><th data-i18n="balance">餘額</th></tr></thead><tbody id="history-rows"></tbody></table></div>
+      <div class="pagination"><button id="prev-page" data-i18n="previous">← 上一頁</button><span id="page-label"></span><button id="next-page" data-i18n="next">下一頁 →</button></div>
+    </div><aside class="panel archive-detail"><div class="section-head"><div><small data-i18n="chooseRound">ROUND EXPLORER</small><h2 id="detail-title" data-i18n="chooseRound">選擇一個回合</h2></div></div><div id="detail-metrics"></div><div id="detail-stage" class="stage"><p class="pending-copy" data-i18n="detailHint"></p></div><details class="trace" style="margin:18px"><summary data-i18n="raw">完整原始明細</summary><pre id="detail-json"></pre></details></aside></div>
   </section>
   <div id="toast" role="alert" hidden></div>
-  <dialog id="chip-dialog" aria-labelledby="chip-heading"><div class="dialog-heading"><div><small>CHOOSE YOUR CHIP</small><h2 id="chip-heading">選擇籌碼面額</h2></div><button id="close-chips" aria-label="關閉籌碼選擇">×</button></div><div id="chip-options" class="chip-options"></div><p class="fine">點選一個面額即可選用；已放置的投注保持不變。</p></dialog>
-  <footer><span>OFFLINE · NO REAL MONEY</span><span>完整記錄每一次選擇</span></footer>
+  <dialog id="chip-dialog" aria-labelledby="chip-heading"><div class="dialog-heading"><div><small data-i18n="chooseChip">CHOOSE YOUR CHIP</small><h2 id="chip-heading" data-i18n="chooseChip">選擇籌碼面額</h2></div><button id="close-chips" data-i18n-aria="close">×</button></div><div id="chip-options" class="chip-options"></div><p class="fine" data-i18n="chipDialogHint">點選一個面額即可選用；已放置的投注保持不變。</p></dialog>
+  <dialog id="language-dialog" aria-labelledby="language-heading"><div class="dialog-heading"><h2 id="language-heading" data-i18n="language"></h2><button id="close-language" data-i18n-aria="close">×</button></div><div id="language-options" class="language-options"><button data-language="zh-Hans" lang="zh-Hans">简中</button><button data-language="zh-Hant" lang="zh-Hant">繁中</button><button data-language="en" lang="en">English</button><button data-language="es" lang="es">Español</button></div></dialog>
+  <footer><span data-i18n="offline">OFFLINE · NO REAL MONEY</span><span data-i18n="allChoicesSaved">完整記錄每一次選擇</span></footer>
 </body>
 </html>
