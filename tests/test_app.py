@@ -1,0 +1,88 @@
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+import tempfile
+import unittest
+
+from lightning_storm.app import GameAPI, transport
+from lightning_storm.bonuses import hot_spot, lightning_storm
+from lightning_storm.core import Bets, WheelResult, read_session
+
+
+class FixedModel:
+    version = 'ui-test-model'
+    def __init__(self, bonus=None):
+        self.bonus = bonus
+        self.draws = 0
+    def configuration(self):
+        return {'version':self.version}
+    def draw(self):
+        self.draws += 1
+        return (WheelResult(1, self.bonus.bonus) if self.bonus else WheelResult(), self.bonus, [('BatteryCharger',2)]*20)
+
+
+class AppTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.model = FixedModel(hot_spot([3]*108,[r*9+c for r in range(3) for c in range(3)]))
+        self.api = GameAPI(self.temp.name, model=self.model, seed=42)
+        self.api.new_game()
+        self.bets = asdict(Bets.full())
+    def tearDown(self):
+        self.api._close()
+        self.temp.cleanup()
+
+    def test_choices_hidden_pending_retries_do_not_redraw(self):
+        state = self.api.start_round('one',self.bets)['state']
+        self.assertNotIn('options',str(state['pending']))
+        self.assertIsNone(state['last_round'])
+        self.assertEqual(state['balance'],'10000')
+        self.assertFalse(self.api.new_game()['ok'])
+        self.assertFalse(self.api.start_round('other',self.bets)['ok'])
+        self.api.start_round('one',self.bets)
+        self.assertEqual(self.model.draws,1)
+        self.assertFalse(self.api.choose('wrong',0)['ok'])
+        self.assertFalse(self.api.choose('one',108)['ok'])
+        settled = self.api.choose('one',0)['state']
+        self.assertEqual(settled['last_round']['payout'],120)
+        self.assertEqual(len(settled['last_round']['payload']['result']['details']['options']),108)
+        self.assertEqual(self.api.choose('one',0)['state']['balance'],settled['balance'])
+        self.assertFalse(self.api.choose('one',1)['ok'])
+
+    def test_concurrent_start_only_generates_one_outcome(self):
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            responses = list(pool.map(lambda _: self.api.start_round('same',self.bets),range(8)))
+        self.assertTrue(all(r['ok'] for r in responses))
+        self.assertEqual(self.model.draws,1)
+
+    def test_skip_immediate_reveal_and_limits(self):
+        for i in range(5):
+            response=self.api.start_round(str(i),self.bets,True)
+            self.assertTrue(response['ok'])
+        self.assertFalse(response['state']['can_skip'])
+        self.assertFalse(self.api.start_round('sixth',self.bets,True)['ok'])
+        self.assertEqual(response['state']['last_round']['payout'],0)
+        self.assertEqual(response['state']['balance'],'10000')
+        self.assertIsNone(response['state']['pending'])
+
+    def test_validation_happens_before_draw_and_close_autosettles(self):
+        self.assertFalse(self.api.start_round('broke',asdict(Bets.full(1000)))['ok'])
+        self.assertEqual(self.model.draws,0)
+        self.api.start_round('one',self.bets)
+        path=self.api._session.path
+        self.api._close()
+        archive=read_session(path)
+        self.assertEqual(len(archive['rounds']),1)
+        self.assertTrue(archive['rounds'][0]['payload']['result']['details']['automatic_choice_on_close'])
+
+    def test_storm_choices_and_string_units(self):
+        self.model.bonus=lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)])
+        self.bets['numbers']=['1']*20
+        self.api.start_round('storm',self.bets)
+        r=self.api.choose('storm',2)['state']['last_round']
+        self.assertEqual(r['payout'],8000)
+        self.assertEqual(r['payout_base_units'],400)
+        self.assertEqual(transport({'balance':10**25})['balance'],str(10**25))
+
+
+if __name__=='__main__':
+    unittest.main()

@@ -35,4 +35,15 @@ Commit：`c41f945`。
 - 補上各 Bonus 無輪盤 boost 的條件派彩 EV、回合層級 bootstrap 區間及同路徑去 boost 的補充估計；Hot Spot 缺完整盤面，僅提供界限。
 - TrackerSino 公開頁不列價格。已整理方案歷史範圍、試用說明及需要索取的原始欄位，未購買或聯絡供應商。
 
-目前 45 項測試在 Windows 的 Python 3.13 及 3.14 均通過。階段 4–6 的 pywebview 畫面、統計頁和整合交付不在本次已實作範圍。
+前三階段補充提交：`38d3701`。使用者後續授權完成第四至六階段，各完成後 commit。
+
+## Sprint 4：可玩桌面介面已完成
+
+- pywebview + Windows EdgeChromium；本地 HTML／CSS／Canvas，無 Flask／Node 執行服務或 CDN。
+- 新遊戲、全包／清空、所有 base bet、自由號碼與 Chaser 多份下注、跳過與結果顯示。
+- 序列化互動控制器，驗證後才生成；等待選擇期間禁止重新下注及重開；請求重試不再生成一次。
+- Hot Spot／Storm 在選擇前隱藏最終答案，選擇後保留全盤／三道與加乘明細。
+- 五種 Bonus 簡化畫面，Fireball 完整 149 格與落點、Battery 紅綠路徑、Monster 已解碼捲軸。Leaf 顯示「👎 差評」。
+- 金額以 BigInt／十進位字串跨橋接傳輸，避免 JavaScript 精度造成派彩封頂。
+- Windows 實際啟動、新遊戲、全包、回合與 610 分扣款已操作驗證；50 項 Python 測試通過，JS 語法檢查通過。
+- 強制終止時未完成選擇尚不提交；正常關閉會以事前備用選項完成並保存。

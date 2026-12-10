@@ -1,8 +1,25 @@
 # SinglePlayerLightningStorm
 
-本地單機 Lightning Storm，首版以 Python 原始碼交付。階段 1–3 已有歷史研究、下注存檔核心及五種 Bonus 近似生成模型；桌面介面與統計頁尚未開發。
+本地單機 Lightning Storm，首版以 Python 原始碼交付。已有歷史研究、下注存檔核心、五種 Bonus 近似生成模型及 pywebview 可玩介面。
 
 使用 Python 3.13 或以上。研究與核心只使用標準庫。
+
+## 桌面遊戲
+
+Windows 需要 Edge WebView2 Runtime。從專案根目錄執行：
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m lightning_storm
+```
+
+按「新遊戲」建立新存檔；預設 base bet 20、全包下注 610 分。每個號碼與 Chaser 均可加減或直接輸入份數；全包、清空、跳過皆可操作。
+Hot Spot 和 Lightning Storm 須先選擇再揭曉，完成後顯示全部最終值與計算過程。Leaf 以「👎 差評」顯示，機率不變，不能下注。
+關閉視窗時，如正在等待選擇，後端以事前隨機選定的備用選項結算並保存。已完成回合採 SQLite 交易寫入；強制終止程序時尚未完成的選擇不會提交。
+所有介面資產均為本地 HTML／CSS／Canvas 與系統符號，沒有遠端字型、CDN 或即時資料連線。
+
+可附加 `--seed 42` 重現模型抽樣，或用 `--save-dir D:/my-saves` 指定存檔目錄。統計與回顧屬下一個 sprint。
 
 ## 歷史資料研究
 
@@ -33,7 +50,7 @@ archive = read_session(path)  # 唯讀；沒有續玩既有存檔的 API。
 每次 `Session` 都建立時間命名的新檔並從 10,000 分開始。結算以最終 Bonus 倍率乘命中有效注額，不能再乘一次輪盤 boost。
 `record_round` 以 request ID 防重複結算；跳過使用 `skipped=True`，零下注不能繞過跳過限制。
 金額在 Python 使用整數、SQLite 使用十進位文字保存，避免 64 位元溢位變成額外派彩上限。
-已完成回合採 SQLite 交易保存；尚未完成的 Bonus 流程不在此 API 內提交。前端及互動回合控制留待後續整合。
+已完成回合採 SQLite 交易保存；互動控制器以鎖序列化橋接呼叫，防止重複生成、扣款或結算。等待選擇時會鎖住下注。
 
 ## 五種 Bonus 規則與近似模型（階段 3）
 

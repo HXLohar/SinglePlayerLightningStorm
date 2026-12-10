@@ -78,7 +78,8 @@ def main():
             parser.error('--sample must be positive')
         sample(args.save_dir, args.sample, args.seed)
     else:
-        parser.print_help()
+        from .app import run
+        run(args.save_dir, seed=args.seed)
 
 
 if __name__ == '__main__':

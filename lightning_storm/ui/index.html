@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+  <title>Lightning Storm · 單機實驗室</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="bolt">ϟ</span><div>LIGHTNING <b>STORM</b><small>單機實驗室 <span>／ LOCAL PLAY</span></small></div></div>
+    <nav aria-label="主選單"><button id="play-tab" class="tab active">遊玩</button><button id="history-tab" class="tab" disabled>統計與回顧</button></nav>
+    <div class="bank"><small>可用餘額</small><strong id="balance">10,000</strong><span>PTS</span></div>
+    <button id="new-game" class="quiet">＋ 新遊戲</button>
+  </header>
+  <div class="notice"><span class="dot"></span>本地單機 · 近似數值模型 <span id="save-label">開始新遊戲，每次從 10,000 分出發</span></div>
+  <main id="play-view">
+    <section class="panel betting" aria-labelledby="bet-heading">
+      <div class="section-head"><div><small>01 / PLACE YOUR BETS</small><h2 id="bet-heading">配置下注</h2></div><span class="pill">自由選號</span></div>
+      <div class="bet-tools"><label for="base-bet">下注單位 <span>BASE BET</span></label><select id="base-bet" aria-label="base bet"></select></div>
+      <div class="quick"><button id="full-cover">全包 30.5×</button><button id="clear-bets">清空</button></div>
+      <div id="number-bets" class="number-grid"></div>
+      <div class="chaser-title">CHASERS <span>命中時合併有效下注</span></div>
+      <div id="chaser-bets"></div>
+      <div class="wager"><span>本回合總下注<small id="wager-units">30.5 × base bet</small></span><strong id="wager">610<small> PTS</small></strong></div>
+      <button id="spin" class="primary" disabled>開始回合 <span>→</span></button>
+      <button id="skip" class="skip" disabled>跳過本回合</button>
+      <p class="fine" id="skip-hint">最多連跳 5 次；任意 20 回合最多跳過 10 次</p>
+    </section>
+    <section class="panel arena" aria-labelledby="arena-heading">
+      <div class="section-head"><div><small>02 / THE STORM LAB</small><h2 id="arena-heading">等待下一場風暴</h2></div><span id="round-tag" class="pill">READY</span></div>
+      <div id="wheel-strip" class="wheel-strip" aria-label="本回合二十格配置"></div>
+      <div id="stage" class="stage"><div class="welcome"><div class="storm-mark">ϟ</div><small>CHOOSE. SPIN. DISCOVER.</small><h1>風暴，由此開始。</h1><p>選擇你的號碼與 Chaser，<br>探索五種 Bonus 的不同結果。</p><button id="welcome-new" class="primary">開始新遊戲 →</button></div></div>
+      <div class="legend"><span>▰ Battery</span><span>☠ Monster</span><span>◉ Fireball</span><span>▦ Hot Spot</span><span>ϟ Storm</span><span>👎 差評</span></div>
+    </section>
+    <aside class="panel results" aria-labelledby="result-heading">
+      <div class="section-head"><div><small>03 / ROUND RESULT</small><h2 id="result-heading">回合結果</h2></div></div>
+      <div id="result"><div class="empty"><span>—</span><p>每個結果都會記錄在本次存檔。<br>跳過的回合也能查看完整結果。</p></div></div>
+      <details class="rules"><summary>玩法與結算</summary><p>號碼注額＝份數 × base bet。Storm Chaser 每份成本 2.7×；X Chaser 每份成本 7.8×。命中 Storm 或 boost 號碼時，各增加一份有效注額。</p><p>派彩＝有效注額 × 最終倍率，不另退本金。金額不封頂；Storm 倍率上限 20,000×，其餘 10,000×。差評不可下注。</p><p>目前為歷史校準的近似模型，部分生成機率未公開，不能視為官方 RTP。</p></details>
+    </aside>
+  </main>
+  <section id="history-view" hidden></section>
+  <div id="toast" role="alert" hidden></div>
+  <footer><span>OFFLINE · NO REAL MONEY</span><span>完整記錄每一次選擇</span></footer>
+</body>
+</html>
