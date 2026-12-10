@@ -17,7 +17,12 @@ class FixedModel:
         return {'version':self.version}
     def draw(self):
         self.draws += 1
-        return (WheelResult(1, self.bonus.bonus) if self.bonus else WheelResult(), self.bonus, [('BatteryCharger',2)]*20)
+        symbols = ['BatteryCharger']*6+['MonsterMash']*5+['Fireball']*4+['HotSpot']*4+['StormBonus']
+        if self.bonus:
+            index=symbols.index(self.bonus.bonus)
+            symbols[0],symbols[index]=symbols[index],symbols[0]
+        return (WheelResult(1, self.bonus.bonus,self.bonus.boost) if self.bonus else WheelResult(), self.bonus,
+                [(name,self.bonus.boost if i==0 and self.bonus else 2 if i==1 else 1) for i,name in enumerate(symbols)])
 
 
 class AppTests(unittest.TestCase):
@@ -97,6 +102,33 @@ class AppTests(unittest.TestCase):
         for i in range(10):
             r=self.api.start_round(str(i),self.bets,True if i%2==0 else False)['state']['last_round']
             self.assertIn(r['payload']['result']['details']['wheel_sector'],range(1,39,2))
+
+    def test_chasers_place_temporary_stakes_on_all_covered_numbers(self):
+        self.model.bonus=lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)])
+        self.api.start_round('cover',self.bets)
+        record=self.api.choose('cover',0)['state']['last_round']
+        details=record['payload']['result']['details']
+        self.assertEqual(details['chaser_coverage'],{'storm':[1],'x':[2]})
+        self.assertEqual(details['temporary_number_stakes'][:3],[40,40,20])
+        self.assertEqual(record['total_bet'],610)
+        self.assertEqual(record['effective_stake'],details['temporary_number_stakes'][0])
+
+    def test_animation_sector_uses_shuffled_number_order(self):
+        self.model.number_order=tuple(reversed(range(1,21)))
+        response=self.api.start_round('permutation',self.bets)['state']
+        self.assertEqual(response['pending']['sector'],38)
+        record=self.api.choose('permutation',0)['state']['last_round']
+        details=record['payload']['result']['details']
+        self.assertEqual(details['wheel_number_order'][details['wheel_sector']//2],1)
+
+    def test_storm_and_x_temporary_bets_overlap_and_merge_once(self):
+        self.model.bonus=lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)],boost=2)
+        self.api.start_round('overlap',self.bets)
+        record=self.api.choose('overlap',0)['state']['last_round']
+        details=record['payload']['result']['details']
+        self.assertEqual(details['chaser_coverage'],{'storm':[1],'x':[1,2]})
+        self.assertEqual(details['temporary_number_stakes'][0],60)
+        self.assertEqual((record['total_bet'],record['effective_stake'],record['payout']),(610,60,36000))
 
 
 if __name__=='__main__':

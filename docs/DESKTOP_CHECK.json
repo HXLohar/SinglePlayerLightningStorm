@@ -1,6 +1,7 @@
 {
   "ok": true,
   "checks": [
+    "rules show the calibrated model RTP",
     "chip picker opens a modal",
     "select chip and close modal",
     "mixed chip values accumulate without repricing old bets",
@@ -10,6 +11,7 @@
     "full cover costs 610",
     "Battery renders all ten cells",
     "Battery Double pays exactly once",
+    "number labels are reassigned after bets lock",
     "boost reshuffle lasts half a second and wheel turns three to four times",
     "rotation speed is 0.4 seconds per turn",
     "animation lands on saved outcome",
@@ -30,6 +32,7 @@
     "Leaf replaced by thumbs down",
     "skips reveal results without money movement",
     "feature positions stay fixed across spins",
+    "number permutation preserves physical feature positions",
     "sixth consecutive skip disabled",
     "statistics exclude skip wagers",
     "balance chart renders",
@@ -49,6 +52,6 @@
     "1050 x 740 window has no horizontal overflow"
   ],
   "errors": [],
-  "checked_at_utc": "2026-12-10T14:14:05.516948+00:00",
+  "checked_at_utc": "2026-12-10T14:31:53.032137+00:00",
   "renderer": "Windows EdgeChromium / pywebview 6.2.1"
 }

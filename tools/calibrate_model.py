@@ -10,7 +10,7 @@ from lightning_storm.model import ApproximateModel, ROOT, cdf_distance
 from tools.research import mean_estimate
 
 
-def validate(*, samples=10000, wheel_rounds=50000, seed=20261210):
+def validate(*, samples=10000, wheel_rounds=1000000, seed=20261210):
     model = ApproximateModel(seed=seed)
     results = {}
     for name in SYMBOL_COUNTS:
@@ -69,7 +69,7 @@ def render(report):
     config = report['configuration']
     lines = ['# 近似生成模型與保留日期驗證', '',
              f"模型：`{config['version']}`。使用者允許自擬演算法；這不是 Evolution 官方數學模型。",
-             f"僅使用 {config['training_before_utc']} 前的訓練資料擬合；之後的回合只用作下表驗證。", '',
+             f"Bonus 僅使用 {config['training_before_utc']} 前的訓練資料擬合；之後的回合只用作下表驗證。Boost 另以使用者指定的公開 RTP 作外部約束，沒有用保留回合回調。", '',
              '## 無輪盤 boost 的條件派彩 EV', '',
              '每單位有效下注的派彩倍率；保留 Bonus 內部 Double／Global。Storm 與 Hot Spot 均為事前等機率選擇，未以最大值代替。', '',
              '| Bonus | 訓練目標 | 模型模擬 EV | 保留回合數 | 保留 EV（回合 bootstrap 95%） | CDF 最大距離 |',
@@ -95,17 +95,30 @@ def render(report):
               f"物理先驗用了 {fireball['trials']:,} 條軌跡。Regular 數值用訓練最終派彩分布做 EM 混合擬合（含 Double 與倍率上限），再以最小 KL 校準 EV 至 {fireball['variable_board_calibrated_ev']:.4f}×。保留數值尾部，但未保證每輪高額格數固定。",
               '每次重投沿用同一盤面與位置先驗，Double 對所有 Regular 加倍；未識別位置、價值、Double 分配是否存在官方相關性。', '',
               '## 其餘近似', '',
-              '- 本機版依使用者要求，在每次程序啟動時固定 feature 與號碼位置；同程序的新 session 也不重排，只有 boost 每回合重抽。這是本機版自訂規則，不宣稱官方採用固定配置；各號碼因固定 Bonus 類型而可能有不同長期 EV。',
+              '- 依使用者後續釐清，feature 的實體位置固定，但每局下注鎖定後重新排列號碼；每個號碼事前均可對應各 Bonus，避免固定 Storm 號碼的高 RTP。Storm Chaser／X Chaser 以固定 2.7／7.8 費用，在所有對應號碼各代投一份，與原注合併。',
               '- Hot Spot：12 列 × 9 欄，參考盤面做循環位移；一個 100× 為主，兩個的機率暫設 20%。隨機不跨界 3×3 區域翻倍。此 EV 是模板估計，缺歷史全盤驗證。',
               '- Storm：重抽訓練三道起始總和，將總和構造成八格 Regular 的子集；×2／×3／×5 可同時亮起並乘算。Global 按總和條件概率生成；多亮組合的相關性及八格原盤無法由現有資料識別。',
               '- Monster Mash：重抽三個已解碼捲軸。Special 對 Regular 的效果已包含在來源數值，只能重播已解碼結果，尚未還原原始變形動畫。',
-              '- 每輪 boost 數量 2–5 採最大熵分布，僅匹配獲勝格推估的平均數；不是觀測到的 K 頻數。倍率支持取已觀測 ×2–×50，按 Bonus 做少量池化；缺未開出格的完整倍率，相關性仍是假設。',
+              '- 每輪 boost 數量仍為 2–5，倍率仍為已觀測 ×2–×50。以訓練最大熵與池化頻數作先驗，最小 KL 調整 K 與各 Bonus 的 boost 倍率權重，配合公開 RTP；這些是校準權重，不是已觀測的官方頻率。',
               '- 結算依使用者確認：有效下注 × 最終倍率，不另退本金；沒有金額上限。', '',
               '## 整輪模擬診斷', '',
-              '以下是模型毛回報／下注，不是官方 RTP；低頻大倍率造成誤差，未強制把這些結果調成官方 RTP。全包每輪成本 30.5× base bet。', '',
+              '以下是獨立 Monte Carlo 診斷；實際生成模型的公式期望已按下一節校準，不能再依這批短期結果調參。全包每輪成本 30.5× base bet。每局使用 Hot Spot 全盤／Storm 三道均值作事前均勻選擇的無偏估計，降低選擇噪音，並非實際向玩家派發均值。低頻大倍率仍造成抽樣誤差。', '',
               '| 下注 | 模型回報率 | Monte Carlo 95% 近似區間 |', '| --- | ---: | ---: |']
     for key, values in report['wheel_simulation']['gross_return_per_wager'].items():
         lines.append(f"| {key} | {values['mean']:.4%} | {values['mc95'][0]:.4%}–{values['mc95'][1]:.4%} |")
+    calibration = config['rtp_calibration']
+    lines += ['', '## 公開 RTP 約束與解析驗證', '',
+              '使用者指定的 [LiveCasinoData 頁面](https://livecasinodata.com/games/lightning-storm/rtp)給出號碼與 Chaser 95.12%–95.13%；[Loto Québec 公開規則第 9 頁](https://assets.lotoquebec.com/ressources/assets/v3/assets/blt8296e79a7001648c/bltbfd23ddc1131401b/681e39145c0fad54d95dac98/Lightning_Storm_EN.pdf)細分為號碼 95.13%、Storm Chaser 95.12%、X Chaser 95.13%，屬沒有金額派彩上限的口徑。檢視日期 2026-12-10。', '',
+              '| 下注 | 公開目標／成本加權目標 | 校準後公式期望 |', '| --- | ---: | ---: |']
+    for key in ('numbers','storm_chaser','x_chaser','full_cover'):
+        target = calibration['targets'].get(key, (20*.9513+2.7*.9512+7.8*.9513)/30.5)
+        lines.append(f"| {key} | {target:.6%} | {calibration['analytic'][key]:.6%} |")
+    lines += ['',
+              '先計算每種 Bonus 在各 boost 下、含 10,000／20,000 倍率上限的期望值。Battery 用紅／綠遞迴，Monster 枚舉配置，Storm 枚舉 Global 子集，Hot Spot 用位移平均；Fireball 改用隨機 Double 位置機率質量的精確矩，消除原先 2,000 張 Double mask 的校準抽樣誤差。',
+              '以類別數量狀態的動態規劃，精確計算加權無放回抽取 boost 格位的包含機率，再調整 K 權重、Storm 的 boost 倍率權重及其他 Bonus 的共同倍率傾斜，解出三個 RTP 約束。無 boost 的 Bonus 均值保持原訓練目標；沒有按玩家餘額、下注或輸贏補發派彩。',
+              f"平均 boost 格數從先驗約 {sum(int(k)*w for k,w in zip(config['boost_count_distribution'],calibration['prior_boost_count_weights'])):.6f} 調為 {calibration['fitted_mean_boost_count']:.6f}；實際配置權重、各 boost 的 Bonus EV 和條件機率保存在 JSON。",
+              '所有單號在下注時尚未知道新號碼配置，事前 RTP 相同。固定 feature 已揭曉後的條件 EV 不等同於下一局可投注的 RTP；每局都會重新分配號碼。Hot Spot／Storm 的解析口徑是假設事前隨機選格／選閃電，不能把事後最高值當成玩家派彩。',
+              '網站的 Bonus 平均倍率、分位數及歷史最大值不是各種下注的 RTP，Hot Spot／Storm 的 tracker 摘要亦可能是全盤／三道最大值，沒有把這些平均值直接當玩家期望。四種 Bonus 上限維持 10,000×，Storm 維持 20,000×；沒有額外金額封頂。', '']
     lines += ['', '若要提高官方接近程度，優先補完整 Fireball 多局盤面與落球、Hot Spot 全盤及每輪 20 格 boost；目前不能從 EV 相近推論分布已完全還原。', '',
               '## 重現', '', '```powershell', 'py -3.13 -m tools.build_physics --trials 5000',
               'py -3.13 -m tools.calibrate_model', 'py -3.13 -m lightning_storm --sample 20 --seed 42', '```', '',
@@ -116,7 +129,7 @@ def render(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--samples', type=int, default=10000)
-    parser.add_argument('--wheel-rounds', type=int, default=50000)
+    parser.add_argument('--wheel-rounds', type=int, default=1000000)
     args = parser.parse_args()
     if min(args.samples, args.wheel_rounds) < 2:
         parser.error('At least two samples/rounds are required')

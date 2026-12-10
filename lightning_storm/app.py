@@ -53,6 +53,7 @@ class GameAPI:
         self._model = model or ApproximateModel(seed=seed)
         self._choices = Random(seed)
         self._features = tuple(self._model.symbols) if hasattr(self._model, 'symbols') else symbol_layout(rng=self._choices)
+        self._numbers = tuple(range(1,21))
         self._lock = RLock()
         self._session = None
         self._pending = None
@@ -73,6 +74,8 @@ class GameAPI:
                           'can_skip': bool(self._session and not pending and self._session.can_skip()),
                           'base_bets': BASE_BETS, 'last_round': self._last,
                           'wheel_features': self._features,
+                          'wheel_numbers': self._numbers,
+                          'model_rtp':getattr(self._model,'rtp_calibration',{}).get('analytic'),
                           'model_version': self._model.version}}
 
     @bridge
@@ -109,10 +112,12 @@ class GameAPI:
         elif bets.cost <= 0 or bets.cost > self._session.balance:
             raise ValueError('請下注正數，且總下注不能超過餘額。')
         wheel, bonus, assignments = self._model.draw()
+        self._numbers = tuple(getattr(self._model,'number_order',range(1,21)))
         self._requests[request_id] = {'signature': signature}
         self._pending = {'id': request_id, 'bets': bets, 'skipped': skipped, 'wheel': wheel,
                          'bonus': bonus, 'assignments': assignments,
-                         'sector': 2*(wheel.number-1) if wheel.number else self._choices.randrange(19)*2+1,
+                         'sector': 2*self._numbers.index(wheel.number) if wheel.number else self._choices.randrange(19)*2+1,
+                         'number_order':self._numbers,
                          'fallback_choice': self._choices.randrange(len(bonus.options)) if bonus else None}
         if not bonus or skipped or not bets.effective_stake(wheel) or len(bonus.options) == 1:
             self._finish(None if not bonus or len(bonus.options) > 1 else 0)
@@ -124,6 +129,14 @@ class GameAPI:
         result = bonus.resolved(p['wheel'], choice) if bonus else ResolvedRound(p['wheel'])
         result.details['wheel_assignments'] = p['assignments']
         result.details['wheel_sector'] = p['sector']
+        result.details['wheel_number_order'] = p['number_order']
+        covered = {'storm':[i+1 for i,(name,_) in enumerate(p['assignments']) if name == 'StormBonus' and p['bets'].storm_chaser and not p['skipped']],
+                   'x':[i+1 for i,(_,boost) in enumerate(p['assignments']) if boost > 1 and p['bets'].x_chaser and not p['skipped']]}
+        result.details['chaser_coverage'] = covered
+        result.details['temporary_number_stakes'] = [
+            0 if p['skipped'] else p['bets'].base_bet*(units+(p['bets'].storm_chaser if i+1 in covered['storm'] else 0)
+                                +(p['bets'].x_chaser if i+1 in covered['x'] else 0))
+            for i,units in enumerate(p['bets'].numbers)]
         result.details['automatic_choice_on_close'] = automatic
         if not self._last:
             result.details['model_configuration'] = self._model.configuration()

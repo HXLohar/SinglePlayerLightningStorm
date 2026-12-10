@@ -12,9 +12,11 @@ from math import exp, prod
 from pathlib import Path
 from random import Random
 from statistics import fmean
+from itertools import product
 
 from .bonuses import battery_charger, fireball, hot_spot, lightning_storm, monster_mash, spin_wheel, symbol_layout
-from .core import SYMBOL_COUNTS, WheelResult, canonical
+from .core import BONUS_CAPS, SYMBOL_COUNTS, WheelResult, canonical
+from .rtp import TARGETS, SOURCES, boost_probabilities, common_tilt, double_mass_moments, expected_returns, value_distribution
 
 ROOT = Path(__file__).resolve().parents[1]
 GLOBAL_SUBSETS = {prod([2, 3, 5][i] for i in range(3) if mask & (1 << i)):
@@ -119,8 +121,8 @@ class ApproximateModel:
             sample = [r for r in self.training if r['outcome'] == name and not r['boost']]
             self.targets[name] = fmean(fmean(o[1] for o in r['bonus']['o']) if name == 'StormBonus' else r['payout'] for r in sample)
         fingerprint = canonical({'sources': manifest['sources'], 'reference': self.reference,
-                                 'physics': self.physics, 'split': metrics['split_utc']})
-        self.version = 'approx-v4-fixed-features-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
+                                 'physics': self.physics, 'split': metrics['split_utc'], 'rtp_targets':TARGETS})
+        self.version = 'approx-v5-rtp-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
         self.split = metrics['split_utc']
         numbered = [r for r in self.training if r['outcome'] != 'Leaf']
         boosted = [r for r in numbered if r['boost']]
@@ -158,7 +160,9 @@ class ApproximateModel:
         self.monster_weights = tilt_weights([monster_mash(r).options[0] for r in self.monsters], self.targets['MonsterMash'])
         self._prepare_storm()
         self._prepare_fireball()
+        self._prepare_rtp()
         self.symbols = symbol_layout(rng=self.rng)
+        self.number_order = tuple(range(1,21))
 
     def _prepare_storm(self):
         rows = [r for r in self.training if r['outcome'] == 'StormBonus' and not r['boost']]
@@ -210,19 +214,8 @@ class ApproximateModel:
                 prior_counts[sample] = .25
         self.fireball_values = tuple(sorted(prior_counts))
         prior = [prior_counts[v]/sum(prior_counts.values()) for v in self.fireball_values]
-        rng = Random(20261210)
-        masses = []
-        counts = []
-        # A fresh Double mask for each board: quantity and placement both vary.
-        for _ in range(2000):
-            while True:
-                mask = [i for i in range(149) if rng.random() < self.fireball_double_probability]
-                if 0 < len(mask) < 149:
-                    break
-            masses.append(sum(self.fireball_weights[i] for i in mask))
-            counts.append(len(mask))
-        double_masses = [(m, 1/len(masses)) for m in masses]
-        kernels = [value_kernel(v, double_masses) for v in self.fireball_values]
+        self.fireball_moments = double_mass_moments(self.fireball_weights,self.fireball_double_probability,14)
+        kernels = [value_distribution(v,self.fireball_moments) for v in self.fireball_values]
         observed = Counter(samples)
         probabilities = prior[:]
         for _ in range(100):
@@ -242,9 +235,58 @@ class ApproximateModel:
         for weight, kernel in zip(self.fireball_value_weights, kernels):
             for value, probability in kernel.items():
                 self.fireball_fitted_distribution[value] += weight*probability
-        self.fireball_expected_doubles = fmean(counts)
+        p = self.fireball_double_probability
+        self.fireball_expected_doubles = (149*p-149*p**149)/(1-(1-p)**149-p**149)
         reference_uniform = fireball_distribution(reference_pockets, [1/149]*149)
         self.fireball_reference_uniform_ev = sum(v*p for v, p in reference_uniform.items())
+
+    def _prepare_rtp(self):
+        counts = {name:count for name,count in SYMBOL_COUNTS.items() if name != 'Leaf'}
+        grid = self.reference['hotspot']['board']
+        hotspot_ev = (sum(map(sum,grid))-(1-self.reference['hotspot']['two_peak_probability'])*50)/108*13/12
+        evs = {name:{} for name in counts}
+        for boost in (1,)+self.boost_values:
+            evs['BatteryCharger'][boost] = sum(w*battery_ev(b,factor=boost) for w,b in zip(self.battery_weights,self.batteries))
+            evs['MonsterMash'][boost] = sum(w*monster_mash(reels,boost=boost).options[0] for w,reels in zip(self.monster_weights,self.monsters))
+            evs['HotSpot'][boost] = hotspot_ev*boost
+            evs['Fireball'][boost] = sum(w*sum(v*p for v,p in value_distribution(value*boost,self.fireball_moments).items())
+                                        for w,value in zip(self.fireball_value_weights,self.fireball_values))
+            evs['StormBonus'][boost] = 0.
+            for weight,profile in zip(self.storm_weights,self.storm_profiles):
+                for value in profile:
+                    probabilities = self.storm_global_probabilities[value]
+                    for mask in product((0,1),repeat=3):
+                        probability = prod(p if active else 1-p for p,active in zip(probabilities,mask))
+                        factor = prod(g for g,active in zip((2,3,5),mask) if active)
+                        evs['StormBonus'][boost] += weight/3*probability*min(value*boost*factor,20000)
+        by_count = boost_probabilities(counts,self.boost_slot_weights)
+        def inclusion(weights):
+            return {name:sum(w*by_count[k][name] for w,k in zip(weights,self.boost_counts)) for name in counts}
+        before = expected_returns(counts,inclusion(self.boost_count_weights),evs,self.boost_values,self.boost_value_weights)
+        prior_k = self.boost_count_weights[:]
+        prior_values = {name:[p/sum(weights) for p in weights] for name,weights in self.boost_value_weights.items()}
+        # Number payout minus boosted payout fixes the required unboosted contribution.
+        no_boost_target = 39*(20*TARGETS['numbers']-7.8*TARGETS['x_chaser'])
+        utilities = [sum(counts[name]*(1-by_count[k][name])*evs[name][1] for name in counts) for k in self.boost_counts]
+        self.boost_count_weights = tilt_weights(utilities,no_boost_target,prior_k)
+        included = inclusion(self.boost_count_weights)
+        storm_target = (39*2.7*TARGETS['storm_chaser']-(1-included['StormBonus'])*evs['StormBonus'][1])/included['StormBonus']
+        self.boost_value_weights['StormBonus'] = tilt_weights([evs['StormBonus'][v] for v in self.boost_values],storm_target,prior_values['StormBonus'])
+        remaining = [name for name in counts if name != 'StormBonus']
+        x_target = 39*7.8*TARGETS['x_chaser']-included['StormBonus']*storm_target
+        rows = common_tilt([[evs[name][v] for v in self.boost_values] for name in remaining],
+                           [prior_values[name] for name in remaining],
+                           [counts[name]*included[name] for name in remaining],x_target)
+        for name,weights in zip(remaining,rows):
+            self.boost_value_weights[name] = weights
+        achieved = expected_returns(counts,included,evs,self.boost_values,self.boost_value_weights)
+        if any(abs(achieved[key]-target)>1e-9 for key,target in TARGETS.items()):
+            raise ValueError('RTP calibration failed')
+        self.rtp_calibration = {'targets':TARGETS,'analytic':achieved,'before_boost_calibration':before,
+                                'source':SOURCES,'bonus_ev_by_boost':evs,'boost_inclusion_by_bonus':included,
+                                'prior_boost_count_weights':prior_k,'prior_boost_value_weights':prior_values,
+                                'fitted_mean_boost_count':sum(k*w for k,w in zip(self.boost_counts,self.boost_count_weights)),
+                                'method':'exact bonus expectations and weighted-without-replacement inclusion; minimum-KL tilts of K and conditional boost values; no balance/bet feedback'}
 
     def _pick(self, items, weights):
         return self.rng.choices(items, weights=weights, k=1)[0]
@@ -311,7 +353,12 @@ class ApproximateModel:
         raise ValueError('Unknown bonus')
 
     def draw(self):
-        symbols = self.symbols
+        labels = list(range(1,21))
+        self.rng.shuffle(labels)
+        self.number_order = tuple(labels)
+        symbols = [None]*20
+        for number,name in zip(labels,self.symbols):
+            symbols[number-1] = name
         count = self._pick(self.boost_counts, self.boost_count_weights)
         available = list(range(20))
         boosted = set()
@@ -328,10 +375,13 @@ class ApproximateModel:
         return {'version': self.version, 'status': 'explicit approximate model, not provider-certified',
                 'payout_policy': 'effective stake times final multiplier; no separate return of stake, user confirmed',
                 'training_before_utc': self.split, 'symbol_counts': SYMBOL_COUNTS,
-                'feature_layout': self.symbols, 'feature_layout_policy': 'sampled once when the model starts; unchanged across rounds and new sessions in this process',
+                'bonus_caps':BONUS_CAPS,
+                'feature_layout': self.symbols, 'feature_layout_policy': 'physical features stay fixed; number labels are independently shuffled after bets lock each round',
                 'training_no_boost_ev_targets': self.targets,
                 'boost_count_distribution': dict(zip(map(str, self.boost_counts), self.boost_count_weights)),
-                'boost_count_policy': 'maximum entropy on assumed support 2..5 matching observed winning-slot mean; not observed counts',
+                'boost_count_policy': 'minimum-KL tilt of the empirical-mean maximum-entropy prior on 2..5; fitted to requested RTP, not observed K counts',
+                'rtp_calibration':self.rtp_calibration,
+                'boost_value_probabilities':self.boost_value_weights,
                 'boost_values': self.boost_values, 'battery_green_probability': .25,
                 'battery': {'training_configurations': len(self.batteries),
                             'global_positions_1_based': dict(Counter(i+1 for b in self.batteries for i, (k, _) in enumerate(b) if k == 'Global')),

@@ -28,13 +28,18 @@ class Fixtures:
             None]
         self.count = 0
         self.symbols = ('BatteryCharger',)*6+('MonsterMash',)*5+('Fireball',)*4+('HotSpot',)*4+('StormBonus',)
+        self.number_order = tuple(range(1,21))
+        self.rtp_calibration = {'analytic':{'numbers':.9513,'storm_chaser':.9512,'x_chaser':.9513,'full_cover':.9512911475409836}}
     def configuration(self):
         return {'version':self.version,'status':'test fixtures only'}
     def draw(self):
         bonus=self.bonuses[self.count%len(self.bonuses)]
         self.count+=1
-        return (WheelResult(self.symbols.index(bonus.bonus)+1,bonus.bonus) if bonus else WheelResult(),bonus,
-                [(name,2 if i==1 else 1) for i,name in enumerate(self.symbols)])
+        self.number_order = tuple((i+self.count)%20+1 for i in range(20))
+        assignments = [None]*20
+        for i,(number,name) in enumerate(zip(self.number_order,self.symbols)):
+            assignments[number-1] = (name,2 if i==1 else 1)
+        return (WheelResult(self.number_order[self.symbols.index(bonus.bonus)],bonus.bonus) if bonus else WheelResult(),bonus,assignments)
 
 
 CHECKS = r"""
@@ -48,7 +53,9 @@ CHECKS = r"""
  try{
   await until(()=>state&&!busy);
   await click('new-game',()=>state.active);
+  assert(document.getElementById('model-rtp').textContent.includes('95.13%'),'rules show the calibrated model RTP');
   const fixedLayout=JSON.stringify(state.wheel_features);
+  const initialNumbers=JSON.stringify(state.wheel_numbers);
   document.getElementById('chip-picker').click();assert(document.getElementById('chip-dialog').open,'chip picker opens a modal');
   document.querySelector('[data-chip="40"]').click();assert(!document.getElementById('chip-dialog').open&&chipValue===40,'select chip and close modal');
   document.querySelector('[data-bet="0"]').click();assert(chipBets[0]===60n,'mixed chip values accumulate without repricing old bets');
@@ -61,6 +68,7 @@ CHECKS = r"""
   await click('spin',()=>state.last_round?.sequence===1);
   assert(document.querySelectorAll('#stage .battery').length===10,'Battery renders all ten cells');
   assert(state.last_round.payout===200,'Battery Double pays exactly once');
+  assert(JSON.stringify(state.wheel_numbers)!==initialNumbers,'number labels are reassigned after bets lock');
   assert(lastAnimation.boost_ms>=490&&lastAnimation.turns>=3&&lastAnimation.turns<4,'boost reshuffle lasts half a second and wheel turns three to four times');
   assert(Math.abs(lastAnimation.duration_ms/lastAnimation.turns-400)<.001,'rotation speed is 0.4 seconds per turn');
   assert(lastAnimation.sector===state.last_round.payload.result.details.wheel_sector,'animation lands on saved outcome');
@@ -90,6 +98,8 @@ CHECKS = r"""
   for(let n=7;n<=11;n++)await click('skip',()=>state.last_round?.sequence===n);
   assert(state.balance===balance&&state.last_round.skipped,'skips reveal results without money movement');
   assert(JSON.stringify(state.wheel_features)===fixedLayout,'feature positions stay fixed across spins');
+  const numbered=state.last_round.payload.result.details.wheel_assignments;
+  assert(state.wheel_numbers.every((number,i)=>numbered[number-1][0]===state.wheel_features[i]),'number permutation preserves physical feature positions');
   assert(document.getElementById('skip').disabled,'sixth consecutive skip disabled');
   await click('history-tab',()=>!!historyData);
   assert(historyData.summary.paid_rounds===6&&historyData.summary.skipped_rounds===5,'statistics exclude skip wagers');

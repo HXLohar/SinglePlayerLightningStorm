@@ -48,6 +48,8 @@ def sample(directory, rounds, seed=None):
             choice = choice_rng.randrange(len(bonus.options)) if bonus else None
             result = bonus.resolved(wheel, choice) if bonus else ResolvedRound(wheel)
             result.details['wheel_assignments'] = assignments
+            result.details['wheel_number_order'] = model.number_order
+            result.details['wheel_sector'] = 2*model.number_order.index(wheel.number) if wheel.number else choice_rng.randrange(19)*2+1
             if index == 0:
                 result.details['model_configuration'] = model.configuration()
                 result.details['seed'] = seed

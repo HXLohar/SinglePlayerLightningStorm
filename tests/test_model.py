@@ -71,7 +71,9 @@ class ModelTests(unittest.TestCase):
             outcome = a.draw()
             self.assertEqual(outcome, b.draw())
             wheel, result, assignments = outcome
-            self.assertEqual(tuple(name for name, boost in assignments), a.symbols)
+            self.assertEqual(tuple(assignments[n-1][0] for n in a.number_order), a.symbols)
+            self.assertEqual(a.number_order,b.number_order)
+            self.assertEqual(sorted(a.number_order),list(range(1,21)))
             self.assertEqual(Counter(name for name, boost in assignments),
                              {'BatteryCharger':6,'MonsterMash':5,'Fireball':4,'HotSpot':4,'StormBonus':1})
             self.assertIn(sum(boost > 1 for name,boost in assignments), (2,3,4,5))

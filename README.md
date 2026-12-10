@@ -17,7 +17,7 @@ py -3.13 -m venv .venv
 ```
 
 按「新遊戲」建立新存檔；預設籌碼面額 20、全包下注 610 分。點擊面額開啟籌碼彈窗，選定面額即關閉；點擊號碼或 Chaser 疊加目前面額，更換面額不改動已有投注。可用全包、所有奇數／偶數、清空，以及各投注右上角紅色 × 移除整筆。
-轉盤 feature／號碼位置在每次程序啟動時決定，之後包含新 session 都不變。每局先用 0.5 秒重新配置 boost，再以每圈 0.4 秒轉動 3–4 圈，停在後端保存的格位；boost 重排不扣分。右上角持續顯示本次餘額。
+轉盤 feature 實體位置在每次程序啟動時決定，之後包含新 session 都不變；每局下注鎖定後重新分配 1–20 號碼，號碼對應的 Bonus 因此改變。每局先用 0.5 秒配置號碼與 boost，再以每圈 0.4 秒轉動 3–4 圈，停在後端保存的格位；重排不扣分。右上角持續顯示本次餘額。
 Hot Spot 和 Lightning Storm 須先選擇再揭曉，完成後顯示全部最終值與計算過程。Leaf 以「👎 差評」顯示，機率不變，不能下注。
 關閉視窗時，如正在等待選擇，後端以事前隨機選定的備用選項結算並保存。已完成回合採 SQLite 交易寫入；強制終止程序時尚未完成的選擇不會提交。
 所有介面資產均為本地 HTML／CSS／Canvas 與系統符號，沒有遠端字型、CDN 或即時資料連線。
@@ -83,7 +83,10 @@ py -3.13 -m lightning_storm --sample 20 --seed 42
 
 `lightning_storm.model.ApproximateModel(seed=42)` 提供五種 Bonus 與整輪生成。依使用者授權採自擬演算法，並以歷史訓練資料擬合、保留日期驗證。
 Fireball 每輪重建數值和 Double 個數；Battery 重抽整組歷史初始配置，以樣本優先，沒有強制 Double 在前半段。模型限制與 EV／分布驗證見 [docs/MODEL_VALIDATION.md](docs/MODEL_VALIDATION.md)。
-Hot Spot 母盤、Fireball 物理係數、Storm 子集及 boost 個數仍含假設，不能聲稱已還原官方機率或 RTP。
+Hot Spot 母盤、Fireball 物理係數、Storm 子集及 boost 個數仍含假設，不能聲稱已還原官方生成分布。
+
+目前 `approx-v5-rtp` 模型已按 [LiveCasinoData](https://livecasinodata.com/games/lightning-storm/rtp) 與[公開規則](https://assets.lotoquebec.com/ressources/assets/v3/assets/blt8296e79a7001648c/bltbfd23ddc1131401b/681e39145c0fad54d95dac98/Lightning_Storm_EN.pdf)的理論 RTP 約束校準：每個號碼 95.13%、Storm Chaser 95.12%、X Chaser 95.13%、全包 95.1291%。依據是本機模型的解析期望，並非還原官方生成演算法；Hot Spot／Storm 假設事前隨機選擇。100 萬回合獨立模擬全包約 95.22%，短期 session 支付率會波動。
+校準僅調整 boost 個數及各 Bonus 的 boost 倍率權重，沒有餘額／下注回饋或補發派彩。每局重新配號讓單號事前 RTP 相同；Chaser 自動代投當局對應的所有號碼，與原注合併。四種 Bonus 仍上限 10,000×、Storm 20,000×，無金額上限。重新開啟遊戲後使用新模型，舊存檔保留原模型版本與結果。
 
 ```powershell
 py -3.13 -m tools.build_physics --trials 5000

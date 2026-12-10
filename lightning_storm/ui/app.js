@@ -27,29 +27,30 @@ function lockControls(){const pending=!!state?.pending;document.querySelectorAll
   document.querySelectorAll('#history-view select,#refresh-history,[data-round]').forEach(e=>e.disabled=busy);
   $('prev-page').disabled=busy||historyPage===0;$('next-page').disabled=busy||!historyData||historyPage+1>=historyData.pages;
 }
-function renderWheel(assignments=[],wheel=null){const canvas=$('roulette'),ctx=canvas.getContext('2d'),step=Math.PI*2/39;
+function renderWheel(assignments=[],wheel=null,labels=state?.wheel_numbers||Array.from({length:20},(_,i)=>i+1)){const canvas=$('roulette'),ctx=canvas.getContext('2d'),step=Math.PI*2/39;
   const colors={BatteryCharger:'#45614b',MonsterMash:'#52436d',Fireball:'#784336',HotSpot:'#325a70',StormBonus:'#877036',Leaf:'#252e38'};ctx.clearRect(0,0,1000,1000);
-  for(let sector=0;sector<39;sector++){const number=sector%2===0?sector/2+1:null,[name,boost]=number?(assignments[number-1]||[state?.wheel_features?.[number-1]||'BatteryCharger',1]):['Leaf',1],angle=sector*step-Math.PI/2;
+  for(let sector=0;sector<39;sector++){const number=sector%2===0?labels[sector/2]:null,[name,boost]=number?(assignments[number-1]||[state?.wheel_features?.[sector/2]||'BatteryCharger',1]):['Leaf',1],angle=sector*step-Math.PI/2;
     ctx.beginPath();ctx.moveTo(500,500);ctx.arc(500,500,470,angle-step/2,angle+step/2);ctx.closePath();ctx.fillStyle=colors[name];ctx.fill();ctx.strokeStyle=boost>1?'#f0c877':'#12202c';ctx.lineWidth=boost>1?4:2;ctx.stroke();
     ctx.save();ctx.translate(500,500);ctx.rotate(angle+Math.PI/2);ctx.textAlign='center';ctx.fillStyle='#edf4f8';ctx.font='bold 24px Segoe UI';ctx.fillText(number||'👎',0,-421);ctx.font='27px Segoe UI';if(number)ctx.fillText(icons[name],0,-374);if(boost>1){ctx.font='bold 24px Segoe UI';ctx.fillStyle='#ffdf87';ctx.fillText('×'+boost,0,-320);}ctx.restore();
   }ctx.beginPath();ctx.arc(500,500,474,0,Math.PI*2);ctx.strokeStyle='#8da896';ctx.lineWidth=7;ctx.stroke();canvas.style.transform=`rotate(${wheelRotation}deg)`;
-  canvas.setAttribute('aria-label','固定三十九格轉盤：'+(state?.wheel_features||[]).map((name,i)=>`${i+1}號 ${names[name]}`).join('，')+(wheel?'；本次結果 '+(wheel.number||'差評'):''));
+  canvas.setAttribute('aria-label','固定 feature 的三十九格轉盤，每局重排號碼：'+(state?.wheel_features||[]).map((name,i)=>`${labels[i]}號 ${names[name]}`).join('，')+(wheel?'；本次結果 '+(wheel.number||'差評'):''));
 }
 const delay = ms => new Promise(resolve=>setTimeout(resolve,ms));
-async function animateWheel(assignments,wheel,sector){const arena=document.querySelector('.arena');arena.classList.remove('has-bonus');$('stage').innerHTML='';$('result').innerHTML='<div class="empty"><span>ϟ</span><p>轉盤運行中…</p></div>';$('round-tag').textContent='BOOST';$('wheel-status').textContent='正在重新配置 boost · 0.5 秒';
-  const started=performance.now();for(let i=0;i<5;i++){renderWheel(assignments.map(([name,boost],n)=>[name,(n+i)%7===0?boost>1?boost:2:1]));await delay(100);}renderWheel(assignments);
+async function animateWheel(assignments,wheel,sector,labels){const arena=document.querySelector('.arena');arena.classList.remove('has-bonus');$('stage').innerHTML='';$('result').innerHTML='<div class="empty"><span>ϟ</span><p>轉盤運行中…</p></div>';$('round-tag').textContent='BOOST';$('wheel-status').textContent='重新配置號碼與 boost · 0.5 秒';
+  const started=performance.now();for(let i=0;i<5;i++){renderWheel(assignments.map(([name,boost],n)=>[name,(n+i)%7===0?boost>1?boost:2:1]),null,labels);await delay(100);}renderWheel(assignments,null,labels);
   const boostMs=performance.now()-started,step=360/39,target=(((-sector*step)%360)+360)%360,current=((wheelRotation%360)+360)%360,delta=1080+(target-current+360)%360,duration=delta/360*400;
   $('round-tag').textContent='SPINNING';$('wheel-status').textContent='轉盤旋轉中 · 每圈 0.4 秒';const canvas=$('roulette');const motion=canvas.animate([{transform:`rotate(${wheelRotation}deg)`},{transform:`rotate(${wheelRotation+delta}deg)`}],{duration,easing:'linear',fill:'forwards'});
   try{await motion.finished;}finally{wheelRotation+=delta;motion.cancel();canvas.style.transform=`rotate(${wheelRotation}deg)`;}
   lastAnimation={boost_ms:boostMs,turns:delta/360,duration_ms:duration,sector,rotation:wheelRotation};$('wheel-status').textContent=wheel.number?`落在 ${wheel.number} 號 · ${names[wheel.bonus]} · boost ${wheel.boost}×`:'落在 👎 差評';
 }
-async function spinRound(skipped){return action(async()=>{const response=await api('start_round',crypto.randomUUID(),bets(),skipped),s=response.state,p=s.pending,r=s.last_round,w=p?.wheel||r.payload.result.wheel,assignments=p?.assignments||r.payload.result.details.wheel_assignments,sector=p?.sector??r.payload.result.details.wheel_sector;try{await animateWheel(assignments,w,sector);}catch{toast('動畫已中斷，顯示已鎖定的回合結果。');}return response;});}
+async function spinRound(skipped){return action(async()=>{const response=await api('start_round',crypto.randomUUID(),bets(),skipped),s=response.state,p=s.pending,r=s.last_round,w=p?.wheel||r.payload.result.wheel,assignments=p?.assignments||r.payload.result.details.wheel_assignments,sector=p?.sector??r.payload.result.details.wheel_sector;try{await animateWheel(assignments,w,sector,s.wheel_numbers);}catch{toast('動畫已中斷，顯示已鎖定的回合結果。');}return response;});}
 function renderState(s){state=s;$('balance').textContent=money(s.balance);$('save-label').textContent=s.save_name||'開始新遊戲，每次從 10,000 分出發';
+  if(s.model_rtp)$('model-rtp').textContent=`本機模型理論 RTP：號碼 ${(s.model_rtp.numbers*100).toFixed(2)}%、Storm Chaser ${(s.model_rtp.storm_chaser*100).toFixed(2)}%、X Chaser ${(s.model_rtp.x_chaser*100).toFixed(2)}%，全包 ${(s.model_rtp.full_cover*100).toFixed(4)}%。以事前隨機選格／閃電計算；短期支付率會波動，並非官方生成演算法。`;
   if(!$('chip-options').children.length){$('chip-options').innerHTML=s.base_bets.map(v=>`<button data-chip="${v}">${v}</button>`).join('');updateWager();}
   document.querySelector('.arena').classList.toggle('has-bonus',!!(s.pending||s.last_round?.payload.result.wheel.bonus));
   if(s.pending){const p=s.pending;renderWheel(p.assignments,p.wheel);$('arena-heading').textContent=names[p.wheel.bonus];$('round-tag').textContent='等待你的選擇';renderChoice(p);$('result').innerHTML=`<div class="empty"><span>${icons[p.wheel.bonus]}</span><p>回合已鎖定<br>請先在盤面完成選擇</p></div><div class="metric"><span>已鎖定下注</span><b>${money(p.total_bet)} PTS</b></div><div class="metric"><span>命中有效注額</span><b>${money(p.effective_stake)} PTS</b></div>`;}
   else if(s.last_round){const r=s.last_round;renderWheel(r.payload.result.details.wheel_assignments,r.payload.result.wheel);renderResult(r);if(lastSequence!==s.save_name+':'+r.sequence){renderBonus(r);lastSequence=s.save_name+':'+r.sequence;}}
-  else if(s.active){renderWheel();$('arena-heading').textContent='準備迎接風暴';$('round-tag').textContent='READY';$('stage').innerHTML='<p class="pending-copy">點選號碼放置籌碼，再按「開始回合」。<br>本次運行 feature 位置固定。</p>';$('result').innerHTML='<div class="empty"><span>—</span><p>第一個回合，從這裡開始。</p></div>';lastSequence=null;}
+  else if(s.active){renderWheel();$('arena-heading').textContent='準備迎接風暴';$('round-tag').textContent='READY';$('stage').innerHTML='<p class="pending-copy">點選號碼放置籌碼，再按「開始回合」。<br>feature 位置固定；每局重新分配號碼。</p>';$('result').innerHTML='<div class="empty"><span>—</span><p>第一個回合，從這裡開始。</p></div>';lastSequence=null;}
   else renderWheel();
   lockControls();
 }
