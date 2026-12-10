@@ -1,0 +1,288 @@
+{
+  "rounds": 5600,
+  "duplicates_removed": 0,
+  "dedup_key": "single table + integer settled_at proxy (mirror lacks round IDs)",
+  "start_utc": "2026-12-05T00:46:47+00:00",
+  "end_utc": "2026-12-10T09:58:44+00:00",
+  "median_gap_seconds": 76,
+  "maximum_gap_seconds": 2653,
+  "gaps_over_300_seconds": 21,
+  "split_utc": "2026-12-09T00:00:00+00:00",
+  "train_rounds": 4220,
+  "validation_rounds": 1380,
+  "frequencies": {
+    "Leaf": {
+      "n": 2752,
+      "share": 0.49142857142857144,
+      "wilson95": [
+        0.478345298677573,
+        0.504523595686151
+      ],
+      "train_share": 0.49312796208530807,
+      "validation_share": 0.486231884057971,
+      "round_maximum": {
+        "n": 2752,
+        "mean": 1.0,
+        "min": 1.0,
+        "median": 1.0,
+        "p90": 1.0,
+        "p99": 1.0,
+        "max": 1.0
+      }
+    },
+    "BatteryCharger": {
+      "n": 819,
+      "share": 0.14625,
+      "wilson95": [
+        0.1372376852024456,
+        0.15574730926708266
+      ],
+      "train_share": 0.1490521327014218,
+      "validation_share": 0.13768115942028986,
+      "round_maximum": {
+        "n": 819,
+        "mean": 27.672771672771674,
+        "min": 2.0,
+        "median": 15.0,
+        "p90": 60.0,
+        "p99": 200.0,
+        "max": 600.0
+      }
+    },
+    "MonsterMash": {
+      "n": 709,
+      "share": 0.12660714285714286,
+      "wilson95": [
+        0.11815293405083867,
+        0.13557327666889055
+      ],
+      "train_share": 0.12914691943127962,
+      "validation_share": 0.11884057971014493,
+      "round_maximum": {
+        "n": 709,
+        "mean": 23.861777150916783,
+        "min": 4.0,
+        "median": 13.0,
+        "p90": 50.0,
+        "p99": 150.0,
+        "max": 400.0
+      }
+    },
+    "Fireball": {
+      "n": 622,
+      "share": 0.11107142857142857,
+      "wilson95": [
+        0.10310675442608383,
+        0.11956932732789521
+      ],
+      "train_share": 0.10545023696682465,
+      "validation_share": 0.1282608695652174,
+      "round_maximum": {
+        "n": 622,
+        "mean": 50.51446945337621,
+        "min": 5.0,
+        "median": 30.0,
+        "p90": 100.0,
+        "p99": 350.0,
+        "max": 2000.0
+      }
+    },
+    "HotSpot": {
+      "n": 561,
+      "share": 0.10017857142857142,
+      "wilson95": [
+        0.09258700169458389,
+        0.10831829997996112
+      ],
+      "train_share": 0.09834123222748815,
+      "validation_share": 0.10579710144927536,
+      "round_maximum": {
+        "n": 561,
+        "mean": 158.11051693404636,
+        "min": 100.0,
+        "median": 100.0,
+        "p90": 200.0,
+        "p99": 1000.0,
+        "max": 2000.0
+      }
+    },
+    "StormBonus": {
+      "n": 137,
+      "share": 0.024464285714285713,
+      "wilson95": [
+        0.020732390328816363,
+        0.028848144891957844
+      ],
+      "train_share": 0.024881516587677725,
+      "validation_share": 0.02318840579710145,
+      "round_maximum": {
+        "n": 137,
+        "mean": 172.91970802919707,
+        "min": 40.0,
+        "median": 100.0,
+        "p90": 240.0,
+        "p99": 2000.0,
+        "max": 4800.0
+      }
+    }
+  },
+  "winning_segment_boost_counts": {
+    "1": 5255,
+    "4.0": 44,
+    "2.0": 129,
+    "3.0": 106,
+    "5.0": 29,
+    "7.0": 19,
+    "15.0": 6,
+    "10.0": 6,
+    "20.0": 3,
+    "50.0": 1,
+    "25.0": 2
+  },
+  "hotspot": {
+    "rounds_with_bonus": 561,
+    "grid_offset_present": 161,
+    "double_offset_present": 561,
+    "full_boards_present": 0
+  },
+  "storm": {
+    "complete_three_offers": 137,
+    "uniform_choice_round_mean": {
+      "n": 137,
+      "mean": 96.13138686131387,
+      "min": 35.0,
+      "median": 65.0,
+      "p90": 135.0,
+      "p99": 766.6666666666666,
+      "max": 1706.6666666666667
+    },
+    "round_maximum_mean": 172.91970802919707,
+    "maximum_selection_bias_ratio": 1.7987851176917233
+  },
+  "formula_audit": {
+    "battery_green_checked": 444,
+    "battery_green_matches": 444,
+    "fireball_checked": 356,
+    "fireball_final_matches": 356,
+    "monster_checked": 393,
+    "monster_matches": 393,
+    "monster_special_present": 53,
+    "storm_offers_checked": 228,
+    "storm_offers_matches": 228
+  },
+  "model_candidates": {
+    "approved_for_generation": false,
+    "fit_scope": "training dates only; observed winning segment, not all 20 assignments",
+    "wheel_counts": {
+      "Leaf": 19,
+      "numbered": 20
+    },
+    "conditional_bonus_weights": {
+      "BatteryCharger": 629,
+      "HotSpot": 415,
+      "MonsterMash": 545,
+      "Fireball": 445,
+      "StormBonus": 105
+    },
+    "winning_boost_weights_by_bonus": {
+      "BatteryCharger": {
+        "1": 552,
+        "4.0": 6,
+        "5.0": 9,
+        "2.0": 28,
+        "3.0": 27,
+        "7.0": 2,
+        "15.0": 3,
+        "25.0": 1,
+        "20.0": 1
+      },
+      "MonsterMash": {
+        "1": 485,
+        "3.0": 22,
+        "7.0": 4,
+        "2.0": 23,
+        "5.0": 4,
+        "4.0": 5,
+        "50.0": 1,
+        "15.0": 1
+      },
+      "Fireball": {
+        "1": 395,
+        "3.0": 14,
+        "2.0": 16,
+        "5.0": 4,
+        "4.0": 9,
+        "15.0": 1,
+        "7.0": 5,
+        "20.0": 1
+      },
+      "HotSpot": {
+        "1": 357,
+        "2.0": 23,
+        "3.0": 15,
+        "7.0": 7,
+        "5.0": 5,
+        "10.0": 2,
+        "4.0": 4,
+        "15.0": 1,
+        "20.0": 1
+      },
+      "StormBonus": {
+        "2.0": 7,
+        "3.0": 4,
+        "1": 90,
+        "5.0": 1,
+        "4.0": 3
+      }
+    },
+    "unidentified": [
+      "hotspot_base_board_and_offset_mapping",
+      "storm_regular_hit_subsets",
+      "full_wheel_bonus_assignment_joint_distribution",
+      "monster_special_payload_decoding"
+    ]
+  },
+  "upstream": {
+    "unique_rounds": 3066,
+    "duplicate_rows": 1,
+    "matched_mirror_rounds": 3044,
+    "outcome_counts": {
+      "Leaf": 1472,
+      "BatteryCharger": 444,
+      "Fireball": 356,
+      "HotSpot": 325,
+      "MonsterMash": 393,
+      "StormBonus": 76
+    },
+    "bonus_fields": {
+      "Leaf": {},
+      "BatteryCharger": {
+        "type": 444,
+        "bonusMultiplier": 444,
+        "batteries": 444
+      },
+      "Fireball": {
+        "type": 356,
+        "bonusMultiplier": 356,
+        "ballDrops": 356
+      },
+      "HotSpot": {
+        "type": 325,
+        "doubleOffset": 325,
+        "gridOffset": 92,
+        "bonusMultiplier": 233
+      },
+      "MonsterMash": {
+        "type": 393,
+        "bonusMultiplier": 393,
+        "topReel": 393,
+        "middleReel": 393,
+        "bottomReel": 393
+      },
+      "StormBonus": {
+        "type": 76,
+        "offers": 76
+      }
+    }
+  }
+}
