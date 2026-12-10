@@ -97,7 +97,7 @@ def render(report):
               '## 其餘近似', '',
               '- 依使用者最新要求，每局下注鎖定後重新排列 Bonus 實體位置與號碼；每個號碼事前均可對應各 Bonus，避免固定 Storm 號碼的高 RTP。Storm Chaser／X Chaser 以固定 2.7／7.8 費用，在所有對應號碼各代投一份，與原注合併。',
               '- Hot Spot：12 列 × 9 欄，參考盤面做循環位移；一個 100× 為主，兩個的機率暫設 20%。隨機 3×3 區域翻倍，上下與左右均相通，允許跨界。此 EV 是模板估計，缺歷史全盤驗證。',
-              '- Storm：重抽訓練三道起始總和，將總和構造成八格 Regular 的子集；×2／×3／×5 可同時亮起並乘算。Global 按總和條件概率生成；多亮組合的相關性及八格原盤無法由現有資料識別。',
+              '- Storm：重抽訓練三道起始總和，將總和構造成八格 Regular 的子集；頂格固定 400，其餘七格仍由歷史三道起始總和構造。每道只從不啟用、×2、×3、×5 中選一種；條件分類機率依訓練頻數平滑，配置權重重擬以保留訓練 EV。這不等於已還原官方完整盤面，來源核對見 STORM_REVIEW.md。',
               '- Monster Mash：重抽三個已解碼捲軸。依使用者確認，Special 與 Global 均乘算 Regular 總和，最多兩個 Special；原始 Special 數值與來源已解碼派彩的語意不同，因此重新校準配置權重以保留訓練 EV，並非已識別官方原始捲軸。',
               '- 每輪 boost 數量仍為 2–5，倍率仍為已觀測 ×2–×50。以訓練最大熵與池化頻數作先驗，最小 KL 調整 K 與各 Bonus 的 boost 倍率權重，配合公開 RTP；這些是校準權重，不是已觀測的官方頻率。',
               '- 結算依使用者確認：有效下注 × 最終倍率，不另退本金；沒有金額上限。', '',
@@ -114,7 +114,7 @@ def render(report):
         target = calibration['targets'].get(key, (20*.9513+2.7*.9512+7.8*.9513)/30.5)
         lines.append(f"| {key} | {target:.6%} | {calibration['analytic'][key]:.6%} |")
     lines += ['',
-              '先計算每種 Bonus 在各 boost 下、含 10,000／20,000 倍率上限的期望值。Battery 用紅／綠遞迴，Monster 枚舉配置，Storm 枚舉 Global 子集，Hot Spot 用位移平均；Fireball 改用隨機 Double 位置機率質量的精確矩，消除原先 2,000 張 Double mask 的校準抽樣誤差。',
+              '先計算每種 Bonus 在各 boost 下、含 10,000／20,000 倍率上限的期望值。Battery 用紅／綠遞迴，Monster 枚舉配置，Storm 枚舉不啟用／單一 Global，Hot Spot 用位移平均；Fireball 改用隨機 Double 位置機率質量的精確矩，消除原先 2,000 張 Double mask 的校準抽樣誤差。',
               '以類別數量狀態的動態規劃，精確計算加權無放回抽取 boost 格位的包含機率，再調整 K 權重、Storm 的 boost 倍率權重及其他 Bonus 的共同倍率傾斜，解出三個 RTP 約束。無 boost 的 Bonus 均值保持原訓練目標；沒有按玩家餘額、下注或輸贏補發派彩。',
               f"平均 boost 格數從先驗約 {sum(int(k)*w for k,w in zip(config['boost_count_distribution'],calibration['prior_boost_count_weights'])):.6f} 調為 {calibration['fitted_mean_boost_count']:.6f}；實際配置權重、各 boost 的 Bonus EV 和條件機率保存在 JSON。",
               '所有單號在下注時尚未知道新號碼配置，事前 RTP 相同。當局 feature 已揭曉後的條件 EV 不等同於下一局可投注的 RTP；每局鎖定下注後，Bonus 位置和號碼都重新分配。Hot Spot／Storm 的解析口徑是假設事前隨機選格／選閃電，不能把事後最高值當成玩家派彩。',

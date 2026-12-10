@@ -12,15 +12,13 @@ from math import exp, prod
 from pathlib import Path
 from random import Random
 from statistics import fmean
-from itertools import product
 
 from .bonuses import battery_charger, fireball, hot_spot, lightning_storm, monster_mash, spin_wheel, symbol_layout
 from .core import BONUS_CAPS, SYMBOL_COUNTS, WheelResult, canonical
 from .rtp import TARGETS, SOURCES, boost_probabilities, common_tilt, double_mass_moments, expected_returns, value_distribution
 
 ROOT = Path(__file__).resolve().parents[1]
-GLOBAL_SUBSETS = {prod([2, 3, 5][i] for i in range(3) if mask & (1 << i)):
-                  tuple(i for i in range(3) if mask & (1 << i)) for mask in range(8)}
+STORM_FACTORS = (1, 2, 3, 5)
 
 
 def tilt_weights(utilities, target, priors=None):
@@ -122,7 +120,7 @@ class ApproximateModel:
             self.targets[name] = fmean(fmean(o[1] for o in r['bonus']['o']) if name == 'StormBonus' else r['payout'] for r in sample)
         fingerprint = canonical({'sources': manifest['sources'], 'reference': self.reference,
                                  'physics': self.physics, 'split': metrics['split_utc'], 'rtp_targets':TARGETS})
-        self.version = 'approx-v6-special-torus-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
+        self.version = 'approx-v7-single-storm-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
         self.split = metrics['split_utc']
         numbered = [r for r in self.training if r['outcome'] != 'Leaf']
         boosted = [r for r in numbered if r['boost']]
@@ -173,25 +171,23 @@ class ApproximateModel:
             sums = []
             for start, final in row['bonus']['o']:
                 factor = final/start
-                if factor not in GLOBAL_SUBSETS:
-                    raise ValueError('Observed Storm factor cannot be decoded with Globals 2/3/5')
-                active = GLOBAL_SUBSETS[factor]
+                if factor not in STORM_FACTORS:
+                    raise ValueError('Observed unboosted Storm factor must be 1, 2, 3 or 5')
                 sums.append(int(start))
+                counts[start][factor] += 1
                 counts[start]['n'] += 1
+                pooled[factor] += 1
                 pooled['n'] += 1
-                for index in active:
-                    counts[start][index] += 1
-                    pooled[index] += 1
             self.storm_profiles.append(tuple(sums))
-        self.storm_global_probabilities = {
-            value: tuple((count[i]+5*(pooled[i]+.5)/(pooled['n']+1))/(count['n']+5) for i in range(3))
-            for value, count in counts.items()}
-        utilities = [fmean(value*prod(1+p*(g-1) for p, g in zip(self.storm_global_probabilities[value], (2, 3, 5)))
+        self.storm_factor_probabilities = {
+            value: tuple((count[factor]+5*(pooled[factor]+.5)/(pooled['n']+2))/(count['n']+5)
+                         for factor in STORM_FACTORS) for value,count in counts.items()}
+        utilities = [fmean(value*sum(p*factor for p,factor in zip(self.storm_factor_probabilities[value],STORM_FACTORS))
                            for value in profile) for profile in self.storm_profiles]
         self.storm_weights = tilt_weights(utilities, self.targets['StormBonus'])
         self.storm_boards = []
         for profile in self.storm_profiles:
-            board = profile+(5, 10, 15, 20, 25)
+            board = (400,)+profile+(5, 10, 15, 20)
             subsets = defaultdict(list)
             for mask in range(1, 256):
                 indices = tuple(i for i in range(8) if mask & (1 << i))
@@ -254,10 +250,7 @@ class ApproximateModel:
             evs['StormBonus'][boost] = 0.
             for weight,profile in zip(self.storm_weights,self.storm_profiles):
                 for value in profile:
-                    probabilities = self.storm_global_probabilities[value]
-                    for mask in product((0,1),repeat=3):
-                        probability = prod(p if active else 1-p for p,active in zip(probabilities,mask))
-                        factor = prod(g for g,active in zip((2,3,5),mask) if active)
+                    for probability,factor in zip(self.storm_factor_probabilities[value],STORM_FACTORS):
                         evs['StormBonus'][boost] += weight/3*probability*min(value*boost*factor,20000)
         by_count = boost_probabilities(counts,self.boost_slot_weights)
         def inclusion(weights):
@@ -328,11 +321,12 @@ class ApproximateModel:
             board, solutions = self.storm_boards[index]
             strikes = []
             for value, choices in zip(self.storm_profiles[index], solutions):
-                active = tuple(i for i, probability in enumerate(self.storm_global_probabilities[value]) if self.rng.random() < probability)
+                factor = self._pick(STORM_FACTORS,self.storm_factor_probabilities[value])
+                active = () if factor == 1 else ((2,3,5).index(factor),)
                 strikes.append((self.rng.choice(choices), active))
             self.rng.shuffle(strikes)
             return self._tag(lightning_storm(board, (2, 3, 5), strikes, boost=boost),
-                             approximation='joint empirical sums, synthetic subset decomposition, conditional independent Global hits')
+                             approximation='joint empirical sums, fixed 400 top cell, synthetic subset decomposition, at most one categorical Global')
         if name == 'Fireball':
             drops = []
             while True:
@@ -390,6 +384,9 @@ class ApproximateModel:
                             'multiple_low_2_to_10_count': sum(sum(k == 'Regular' and 2 <= v <= 10 for k,v in b) >= 2 for b in self.batteries),
                             'high_30_to_100_in_each_half_count': sum(all(any(k == 'Regular' and 30 <= v <= 100 for k,v in h) for h in (b[:5],b[5:])) for b in self.batteries),
                             'policy': 'resample complete training configurations, minimum-KL tilt to training EV; no observation-based filtering'},
+                'storm': {'regular_top':400,'factors':STORM_FACTORS,
+                          'conditional_factor_probabilities':self.storm_factor_probabilities,
+                          'policy':'at most one Global per strike; categorical 1/2/3/5 fitted to unboosted training counts; remaining Regular values constructed from joint empirical sums'},
                 'hotspot_two_peak_probability': self.reference['hotspot']['two_peak_probability'],
                 'fireball': {'reference_single_board_uniform_ev': self.fireball_reference_uniform_ev,
                              'variable_board_calibrated_ev': self.fireball_analytic_ev, 'physics_blend': self.physics_blend,
@@ -399,7 +396,7 @@ class ApproximateModel:
                              'regular_values': self.fireball_values, 'regular_value_weights': self.fireball_value_weights,
                              'trials': self.physics['trials'], 'landing_weights': self.fireball_weights},
                 'limitations': ['Hot Spot EV is template-derived, not measured from complete historical boards',
-                                'Storm subset decompositions and joint Global activation are constructed approximations',
+                                'Storm lower Regular cells and subset decompositions are constructed; one-Global support is observed, not a proof about all official rounds',
                                 'boost count distribution and assignment correlations need full-wheel observations',
                                 'Fireball physics is a 2-D prior fitted from one observed geometry, not a recovered 3-D engine',
                                 'Monster Special uses user-confirmed multiplication; raw history semantics differ and weights are recalibrated']}

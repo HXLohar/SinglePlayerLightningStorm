@@ -20,7 +20,7 @@ py -3.13 -m venv .venv
 
 按「新遊戲」建立新存檔；預設籌碼面額 20、全包下注 610 分。點擊面額開啟籌碼彈窗，選定面額即關閉；點擊號碼或 Chaser 疊加目前面額，更換面額不改動已有投注。可用全包、所有奇數／偶數、清空，以及各投注右上角紅色 × 移除整筆。
 每局下注鎖定後，先花 0.5 秒重排 Bonus 位置與號碼，Storm 格高亮並逐漸恢復；停 0.2 秒，再用 0.5 秒配置 boost 並高亮獲得倍率的格位。其後以每圈 0.4 秒轉動 3–4 圈，停在後端保存的格位；重排不扣分。右上角持續顯示本次餘額。
-Bonus 盤面覆蓋轉盤，演出完成前不能進入下一回合。Hot Spot 選格後由低至高每 0.3 秒揭示，最後一組停留 1 秒再顯示金框九格 ×2；盤面上下／左右相通，數值由藍到紅線性變色。Monster 虛擬捲軸條帶三軸同轉，每 0.3 秒停一軸；Fireball 每次投球先花 2 秒展示十個路過值，不指出真正落入哪一格；Battery 每顆花 0.5 秒旋轉八格輪盤（兩綠、六紅）決定結果，黃色圓圈標示當前電池，不顯示底部文字日誌。Leaf 使用你提供的 EvoLeaf.png，機率不變，不能下注；未觸發 Bonus 時，只在右側顯示結果，轉盤下方不再重複顯示結果卡。轉盤上限放大為 560px，並依可用寬高縮放。
+Bonus 盤面覆蓋轉盤，演出完成前不能進入下一回合。Hot Spot 選格後由低至高每 0.3 秒揭示，最後一組停留 1 秒再顯示金框九格 ×2；盤面上下／左右相通，數值由藍到紅線性變色。Lightning Storm 按 1→2→3 逐道演出：先確認單一 ×2／×3／×5（或不啟用），再路過五個各 0.3 秒的結果，第六個才是實際結果；道與道之間額外停 0.5 秒。盤面頂格未加倍為 400，其餘七格仍為歷史校準構造，詳見 [Storm 核對報告](docs/STORM_REVIEW.md)。Monster 虛擬捲軸條帶三軸同轉，每 0.3 秒停一軸；Fireball 每次投球先花 2 秒展示十個路過值，不指出真正落入哪一格；Battery 每顆花 0.5 秒旋轉八格輪盤（兩綠、六紅）決定結果，停止至下一次開始之間停 0.2 秒，電池數值與序號置中，黃色圓圈標示當前電池，不顯示底部文字日誌。Leaf 使用你提供的 EvoLeaf.png，機率不變，不能下注；未觸發 Bonus 時，只在右側顯示結果，轉盤下方不再重複顯示結果卡。轉盤上限放大為 560px，並依可用寬高縮放。
 Bonus 底部 25% 固定為結算區，顯示最終倍率與派彩；未參與時顯示「您未參與」，Hot Spot／Storm 改顯示最終範圍，左上角也以紅字提示。輪盤 boost 大於 1 時右上角顯示金色 X 倍率。完成後可按底部置中的關閉按鈕或空格鍵返回轉盤。
 中央「風暴實驗室」標題列右側保存本次最近 12 回合，上行盈虧、下行實際派彩相對 20 分計算單位的倍率；Hot Spot／Storm 額外顯示全盤／三道最終均值。
 開始回合成功鎖定下注後，可用餘額立即扣除本局下注；演出完畢只增加派彩，重試不重複扣款，跳過不扣款。帳本仍在最終結算時以單一交易保存完整回合，正常關閉會將待結算回合完成一次。
@@ -79,7 +79,7 @@ py -3.13 -m lightning_storm --sample 20 --seed 42
 `lightning_storm.bonuses` 接受明確提供的盤面及事件路徑：
 
 - `hot_spot`：108 格、指定九格雙倍區域、輪盤 boost；記錄完整最終盤面與範圍／均值。
-- `lightning_storm`：八個 Regular、三個 Global、三道不同 Regular 命中索引與零至多個 Global；記錄加乘分解。
+- `lightning_storm`：八個 Regular、三個 Global、三道不同 Regular 命中索引；新模型每道至多一個 Global，明確傳入的舊多 Global 記錄仍可重現。
 - `monster_mash`：三個 Regular／Global／Special 捲軸；Regular 相加，Global 與 Special 相乘，最多兩個 Special。
 - `battery_charger`：十顆電池與紅綠路徑，包含 Global 加倍、最後一顆自動結算。
 - `fireball`：149 格及落點路徑，包含 Double 重投及全滿 10,000 後替換 Double。
@@ -91,7 +91,7 @@ Monster 依使用者確認的規則：`+12 ×2 +4 = (12+4)×2 = 32×`。原始�
 Fireball 每輪重建數值和 Double 個數；Battery 重抽整組歷史初始配置，以樣本優先，沒有強制 Double 在前半段。模型限制與 EV／分布驗證見 [docs/MODEL_VALIDATION.md](docs/MODEL_VALIDATION.md)。
 Hot Spot 母盤、Fireball 物理係數、Storm 子集及 boost 個數仍含假設，不能聲稱已還原官方生成分布。
 
-目前 `approx-v6-special-torus` 模型已按 [LiveCasinoData](https://livecasinodata.com/games/lightning-storm/rtp) 與[公開規則](https://assets.lotoquebec.com/ressources/assets/v3/assets/blt8296e79a7001648c/bltbfd23ddc1131401b/681e39145c0fad54d95dac98/Lightning_Storm_EN.pdf)的理論 RTP 約束校準：每個號碼 95.13%、Storm Chaser 95.12%、X Chaser 95.13%、全包 95.1291%。依據是本機模型的解析期望，並非還原官方生成演算法；Hot Spot／Storm 假設事前隨機選擇。更新後 100 萬回合獨立模擬全包約 94.52%（95% 近似區間 93.42%–95.62%），短期 session 支付率會波動。
+目前 `approx-v7-single-storm` 模型已按 [LiveCasinoData](https://livecasinodata.com/games/lightning-storm/rtp) 與[公開規則](https://assets.lotoquebec.com/ressources/assets/v3/assets/blt8296e79a7001648c/bltbfd23ddc1131401b/681e39145c0fad54d95dac98/Lightning_Storm_EN.pdf)的理論 RTP 約束校準：每個號碼 95.13%、Storm Chaser 95.12%、X Chaser 95.13%、全包 95.1291%。依據是本機模型的解析期望，並非還原官方生成演算法；Hot Spot／Storm 假設事前隨機選擇。更新後 100 萬回合獨立模擬全包約 94.86%（95% 近似區間 93.78%–95.94%），短期 session 支付率會波動。
 校準僅調整 boost 個數及各 Bonus 的 boost 倍率權重，沒有餘額／下注回饋或補發派彩。每局重新配號讓單號事前 RTP 相同；Chaser 自動代投當局對應的所有號碼，與原注合併。四種 Bonus 仍上限 10,000×、Storm 20,000×，無金額上限。重新開啟遊戲後使用新模型，舊存檔保留原模型版本與結果。
 
 ```powershell

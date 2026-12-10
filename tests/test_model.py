@@ -56,14 +56,19 @@ class ModelTests(unittest.TestCase):
         for value in law:
             self.assertAlmostEqual(law[value], kernel[value])
 
-    def test_storm_multiple_globals_generated_and_trace_reconciles(self):
-        multiple = 0
+    def test_storm_single_global_and_top_400_match_the_display_board(self):
+        factors = set()
+        for probabilities in self.model.storm_factor_probabilities.values():
+            self.assertAlmostEqual(sum(probabilities),1)
         for _ in range(2000):
             result = self.model.bonus('StormBonus')
+            self.assertEqual(result.metadata['regulars'][0],400)
             for event in result.events[1:]:
-                multiple += len(event['global_indices']) > 1
-                self.assertEqual(event['final'], min(event['sum']*event['global_factor'], 20000))
-        self.assertGreater(multiple, 0)
+                self.assertLessEqual(len(event['global_indices']),1)
+                factors.add(event['global_factor'])
+                self.assertEqual(event['sum'],sum(result.metadata['regulars'][i] for i in event['regular_indices']))
+                self.assertEqual(event['final'],min(event['sum']*event['global_factor'],20000))
+        self.assertEqual(factors,{1,2,3,5})
 
     def test_fixed_seed_draws_and_full_boost_assignments(self):
         a, b = ApproximateModel(seed=87), ApproximateModel(seed=87)

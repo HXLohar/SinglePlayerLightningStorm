@@ -24,7 +24,7 @@ class Fixtures:
             monster_mash([('Regular',12),('Special',2),('Regular',4)]),
             fireball([None]+[5]*148,[0,1]),
             hot_spot(board,[r*9+c for r in range(3) for c in range(3)],boost=2),
-            lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)]),
+            lightning_storm([400,100,15,25,5,10,20,30],[2,3,5],[([1],1),([2],0),([2,3],2)]),
             None]
         self.count = 0
         self.symbols = ('BatteryCharger',)*6+('MonsterMash',)*5+('Fireball',)*4+('HotSpot',)*4+('StormBonus',)
@@ -82,10 +82,12 @@ CHECKS = r"""
   await until(()=>!busy&&state.last_round?.sequence===1);
   assert(document.querySelectorAll('#stage .battery').length===10,'Battery renders all ten cells');
   assert(state.last_round.payout===200,'Battery Double pays exactly once');
-  assert(lastFeaturePresentation.decisions.length===3&&lastFeaturePresentation.duration_ms>=1490,'Battery spins for half a second per decision');
+  assert(lastFeaturePresentation.decisions.length===3&&lastFeaturePresentation.duration_ms>=1890,'Battery spins half a second with 0.2 second gaps');
   assert(document.querySelectorAll('#stage .battery-wheel-sector.green').length===2&&document.querySelectorAll('#stage .battery-wheel-sector.red').length===6,'Battery wheel has two green and six red slices');
   assert(lastFeaturePresentation.sectors[0]!==0&&lastFeaturePresentation.sectors.slice(1).every(v=>v===0||v===4),'Battery wheel lands on saved red and green decisions');
   assert(!document.querySelector('#stage .event-log'),'Battery text log removed');
+  assert(lastFeaturePresentation.decision_starts.slice(1).every((start,i)=>start-lastFeaturePresentation.decision_stops[i]>=190),'Battery pause measured between stop and next start');
+  assert([...document.querySelectorAll('#stage .battery strong,#stage .battery small')].every(node=>getComputedStyle(node).textAlign==='center'),'battery values and indices horizontally centered');
   assert(document.querySelector('#stage .settlement-text').textContent.includes('You won 200 PTS'),'participating Bonus footer shows exact points');
   assert(document.querySelectorAll('#recent-rounds .recent-round').length===1,'recent outcomes appear at the top');
   const wheelRect=document.querySelector('.wheel-shell').getBoundingClientRect(),overlayRect=document.querySelector('#stage.feature-overlay').getBoundingClientRect();
@@ -135,6 +137,12 @@ CHECKS = r"""
   assert(document.querySelectorAll('#stage .offer').length===3,'Storm reveals all offers');
   assert(document.querySelector('#stage .formula').textContent.includes('100'),'Storm formula visible');
   assert(state.last_round.payout===8000,'Storm merges original and Chaser stakes');
+  assert(document.querySelectorAll('#stage [data-storm-cell]').length===8&&document.querySelector('#stage [data-storm-cell="0"]').textContent==='400×','Storm billboard has eight regulars with 400 at the top');
+  assert([...document.querySelectorAll('#stage [data-storm-global]')].map(node=>node.textContent).join(',')==='×2,×3,×5','Storm globals occupy the bottom left of the billboard');
+  assert(lastFeaturePresentation.strikes.join(',')==='300,30,200'&&lastFeaturePresentation.previews.every(visits=>visits.length===5),'Storm reveals strikes 1-3 with five previews and a sixth actual result');
+  assert(lastFeaturePresentation.previews.every(visits=>visits.slice(1).every((visit,i)=>visit.time_ms-visits[i].time_ms>=290)),'Storm preview results last 0.3 seconds each');
+  assert(lastFeaturePresentation.strike_starts.slice(1).every((start,i)=>start-lastFeaturePresentation.strike_stops[i]>=490),'Storm pauses another half second between strikes');
+  assert(lastFeaturePresentation.globals.every(indices=>indices.length<=1)&&lastFeaturePresentation.duration_ms>=6300,'Storm determines one global before each strike and waits for the full sequence');
   await click('spin',()=>state.last_round?.sequence===6);
   assert(document.getElementById('result').textContent.includes('Evo Leaf')&&!!document.querySelector('#result img[src="assets/EvoLeaf.png"]')&&document.getElementById('stage').children.length===0,'Leaf result shown once in the right panel');
   assert(document.querySelectorAll('#recent-rounds .recent-round').length===6,'recent history includes completed rounds');
@@ -204,6 +212,7 @@ def main():
         window=webview.create_window('Lightning Storm · UI Smoke',str(UI/'index.html'),js_api=api,
                                     width=1440,height=960,min_size=(1050,740),background_color='#0b1017')
         api._window=window
+        window.events.closed += api._close
         def check():
             try:
                 for _ in range(200):
