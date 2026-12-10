@@ -42,10 +42,49 @@
       "path": "lightning_storm/ui/assets/language-globe.png",
       "tool": "built-in image_gen",
       "transparent_background": true
+    },
+    {
+      "name": "chip-10",
+      "prompt": "Use case: stylized-concept. Asset: casino chip icon for a dark steampunk desktop game. A single circular casino chip viewed perfectly straight from above, centered and nearly filling a square canvas with 8% clear margin. Thick ivory segmented rim, fine antique brass concentric rings, emerald green enamel face, very large perfectly legible centered ivory digits \"10\". Polished dimensional 3D game icon, restrained highlights, crisp silhouette readable at 64px. No other text, no logo, no shadow outside chip. Truly transparent background. This is the master template for later denomination variants; simple symmetric geometry.",
+      "path": "lightning_storm/ui/assets/chip-10.png",
+      "tool": "built-in image_gen",
+      "transparent_background": true
+    },
+    {
+      "name": "chip-50",
+      "prompt": "Use case: precise-object-edit. Edit target: provided master casino chip. Create denomination variant: change only the large central digits from \"10\" to \"50\", and change emerald green enamel regions to sapphire blue enamel. Keep identical circular geometry, ivory segmented rim, brass rings, frontal perspective, scale, lighting, material finish and centered framing. Large clear ivory \"50\". No other text. Preserve true transparent background.",
+      "path": "lightning_storm/ui/assets/chip-50.png",
+      "tool": "built-in image_gen",
+      "transparent_background": true,
+      "reference": "lightning_storm/ui/assets/chip-10.png"
+    },
+    {
+      "name": "chip-250",
+      "prompt": "Use case: precise-object-edit. Edit target: provided master casino chip. Create denomination variant: change only the large central digits from \"10\" to \"250\", and change emerald green enamel regions to rich purple enamel. Keep identical circular geometry, ivory segmented rim, brass rings, frontal perspective, scale, lighting, material finish and centered framing. Large clear ivory \"250\". No other text. Preserve true transparent background.",
+      "path": "lightning_storm/ui/assets/chip-250.png",
+      "tool": "built-in image_gen",
+      "transparent_background": true,
+      "reference": "lightning_storm/ui/assets/chip-10.png"
+    },
+    {
+      "name": "chip-1000",
+      "prompt": "Use case: precise-object-edit. Edit target: provided master casino chip. Create denomination variant: change only the large central digits from \"10\" to \"1000\", and change emerald green enamel regions to deep crimson red enamel. Keep identical circular geometry, ivory segmented rim, brass rings, frontal perspective, scale, lighting, material finish and centered framing. Large clear ivory \"1000\", sized to fit central disk without touching rings. No other text. Preserve true transparent background.",
+      "path": "lightning_storm/ui/assets/chip-1000.png",
+      "tool": "built-in image_gen",
+      "transparent_background": true,
+      "reference": "lightning_storm/ui/assets/chip-10.png"
+    },
+    {
+      "name": "random-dice",
+      "prompt": "Use case: stylized-concept. Asset: random-pick button icon for a dark steampunk casino game. Single ivory six-sided die at a three-quarter angle, showing black pips on three faces, elegant antique brass bevels, slight emerald accent, polished dimensional 3D game icon. Centered nearly filling square canvas with 10% margin. Crisp silhouette legible at 48px. Truly transparent background. No text, no logo, no extra dice, no external shadow.",
+      "path": "lightning_storm/ui/assets/random-dice.png",
+      "tool": "built-in image_gen",
+      "transparent_background": true
     }
   ],
   "user_asset": {
     "path": "lightning_storm/ui/assets/EvoLeaf.png",
     "source": "User attachment codex-clipboard-106a209d-f4fa-4795-ae89-b032c9c211f2.png, copied unchanged; overrides the earlier thumbs-down request"
-  }
+  },
+  "updated_on": "2026-12-11"
 }

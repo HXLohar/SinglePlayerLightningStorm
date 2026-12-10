@@ -1,7 +1,7 @@
 {
   "seed": 20261210,
   "configuration": {
-    "version": "approx-v7-single-storm-c1566d53f0ca",
+    "version": "approx-v8-fixed-storm-c1566d53f0ca",
     "status": "explicit approximate model, not provider-certified",
     "payout_policy": "effective stake times final multiplier; no separate return of stake, user confirmed",
     "training_before_utc": "2026-12-09T00:00:00+00:00",
@@ -21,26 +21,26 @@
       "StormBonus": 20000
     },
     "feature_layout": [
-      "MonsterMash",
+      "BatteryCharger",
       "BatteryCharger",
       "HotSpot",
       "MonsterMash",
+      "Fireball",
+      "Fireball",
       "StormBonus",
-      "BatteryCharger",
-      "Fireball",
-      "HotSpot",
-      "Fireball",
-      "BatteryCharger",
-      "HotSpot",
-      "Fireball",
-      "BatteryCharger",
-      "MonsterMash",
       "MonsterMash",
       "BatteryCharger",
-      "HotSpot",
       "MonsterMash",
+      "HotSpot",
+      "HotSpot",
       "BatteryCharger",
-      "Fireball"
+      "Fireball",
+      "MonsterMash",
+      "Fireball",
+      "BatteryCharger",
+      "BatteryCharger",
+      "MonsterMash",
+      "HotSpot"
     ],
     "feature_layout_policy": "feature positions and number labels are shuffled after bets lock each round",
     "training_no_boost_ev_targets": {
@@ -375,6 +375,16 @@
     },
     "storm": {
       "regular_top": 400,
+      "regulars": [
+        400,
+        30,
+        50,
+        200,
+        15,
+        20,
+        100,
+        10
+      ],
       "factors": [
         1,
         2,
@@ -461,7 +471,7 @@
           0.019914215686274512
         ]
       },
-      "policy": "at most one Global per strike; categorical 1/2/3/5 fitted to unboosted training counts; remaining Regular values constructed from joint empirical sums"
+      "policy": "at most one Global per strike; categorical 1/2/3/5 fitted to unboosted training counts; fixed user-specified Regular board; subsets match joint empirical sums"
     },
     "hotspot_two_peak_probability": 0.2,
     "fireball": {
@@ -652,7 +662,7 @@
     },
     "limitations": [
       "Hot Spot EV is template-derived, not measured from complete historical boards",
-      "Storm lower Regular cells and subset decompositions are constructed; one-Global support is observed, not a proof about all official rounds",
+      "Storm board follows user specification; subset decompositions are constructed; one-Global support is observed, not a proof about all official rounds",
       "boost count distribution and assignment correlations need full-wheel observations",
       "Fireball physics is a 2-D prior fitted from one observed geometry, not a recovered 3-D engine",
       "Monster Special uses user-confirmed multiplication; raw history semantics differ and weights are recalibrated"
@@ -868,49 +878,50 @@
     },
     "StormBonus": {
       "simulation_rounds": 10000,
-      "model_ev": 68.86983333333333,
+      "model_ev": 69.2995,
       "model_ev_mc95": [
-        68.18598516055124,
-        69.55368150611542
+        68.57624622838914,
+        70.02275377161085
       ],
       "training_ev_target": 69.33333333333333,
       "model_payout_distribution": {
-        "80": 0.08816666666666667,
-        "40": 0.18906666666666666,
-        "90": 0.025366666666666666,
-        "160": 0.010266666666666667,
+        "80": 0.08896666666666667,
+        "40": 0.18826666666666667,
+        "90": 0.025933333333333333,
+        "160": 0.010966666666666666,
         "250": 0.008533333333333334,
-        "125": 0.022466666666666666,
-        "45": 0.16486666666666666,
-        "25": 0.022266666666666667,
-        "50": 0.12296666666666667,
-        "35": 0.12876666666666667,
+        "125": 0.021533333333333335,
+        "45": 0.16603333333333334,
+        "25": 0.024166666666666666,
+        "50": 0.12586666666666665,
+        "35": 0.12453333333333333,
+        "30": 0.0289,
+        "450": 0.0018,
+        "70": 0.04613333333333333,
+        "400": 0.008566666666666667,
+        "240": 0.0094,
         "100": 0.0412,
-        "60": 0.006,
-        "135": 0.007866666666666666,
-        "120": 0.017733333333333334,
-        "150": 0.017666666666666667,
-        "375": 0.0003,
-        "30": 0.0315,
-        "70": 0.04703333333333334,
-        "200": 0.0065,
-        "400": 0.0085,
-        "240": 0.0095,
-        "140": 0.0092,
-        "300": 0.0017,
-        "450": 0.0021,
-        "20": 0.0029,
-        "350": 0.0003333333333333333,
-        "175": 0.0033,
+        "150": 0.019133333333333332,
+        "175": 0.0036,
+        "60": 0.006733333333333333,
+        "120": 0.0175,
+        "200": 0.0064333333333333334,
+        "135": 0.007966666666666667,
+        "625": 0.0003,
+        "20": 0.0028666666666666667,
+        "140": 0.008533333333333334,
+        "210": 0.0006,
+        "1200": 0.0004,
         "800": 0.0007,
-        "105": 0.0008333333333333334,
-        "750": 0.00013333333333333334,
-        "210": 0.0005666666666666667,
-        "75": 0.0005333333333333334,
+        "375": 0.00036666666666666667,
+        "300": 0.0014333333333333333,
+        "105": 0.0009,
         "500": 0.0003,
-        "225": 0.0004,
-        "1200": 0.0003,
-        "625": 0.00016666666666666666
+        "75": 0.0005333333333333334,
+        "750": 0.0002666666666666667,
+        "350": 0.00013333333333333334,
+        "225": 0.0004333333333333333,
+        "2000": 6.666666666666667e-05
       },
       "holdout": {
         "n": 28,
@@ -921,64 +932,64 @@
         ],
         "resampling_unit": "round"
       },
-      "holdout_cdf_distance": 0.08619047619047618
+      "holdout_cdf_distance": 0.08692380952380951
     }
   },
   "wheel_simulation": {
     "rounds": 1000000,
     "symbol_counts": {
-      "Leaf": 486759,
-      "Fireball": 102229,
-      "HotSpot": 103277,
-      "MonsterMash": 127763,
-      "StormBonus": 25715,
-      "BatteryCharger": 154257
+      "HotSpot": 103053,
+      "Leaf": 486753,
+      "Fireball": 102511,
+      "BatteryCharger": 153990,
+      "MonsterMash": 128003,
+      "StormBonus": 25690
     },
     "boost_count_counts": {
-      "3": 215882,
-      "2": 696056,
-      "4": 67412,
-      "5": 20650
+      "3": 215672,
+      "2": 696170,
+      "4": 67548,
+      "5": 20610
     },
     "winning_boost_value_counts": {
-      "3": 18715,
-      "2": 21588,
-      "15": 2005,
-      "5": 5569,
-      "7": 4681,
-      "4": 6327,
-      "10": 554,
-      "20": 1211,
-      "50": 704,
-      "25": 401
+      "2": 21628,
+      "3": 18709,
+      "15": 1987,
+      "5": 5601,
+      "7": 4699,
+      "4": 6294,
+      "20": 1206,
+      "10": 556,
+      "25": 379,
+      "50": 698
     },
     "gross_return_per_wager": {
       "numbers": {
-        "mean": 0.9495087689814814,
+        "mean": 0.9492861398148148,
         "mc95": [
-          0.9419213523106861,
-          0.9570961856522767
+          0.9415077510119482,
+          0.9570645286176814
         ]
       },
       "storm_chaser": {
-        "mean": 0.954403086419753,
+        "mean": 0.9497697530864196,
         "mc95": [
-          0.929294997407038,
-          0.979511175432468
+          0.924957518435439,
+          0.9745819877374002
         ]
       },
       "x_chaser": {
-        "mean": 0.9442421082621083,
+        "mean": 0.9452436942070276,
         "mc95": [
-          0.9255254913157034,
-          0.9629587252085132
+          0.9260176466567587,
+          0.9644697417572965
         ]
       },
       "full_cover": {
-        "mean": 0.9485951527018822,
+        "mean": 0.94829514571949,
         "mc95": [
-          0.9378286221763703,
-          0.9593616832273941
+          0.9373225036148735,
+          0.9592677878241066
         ]
       }
     }

@@ -62,7 +62,7 @@ class ModelTests(unittest.TestCase):
             self.assertAlmostEqual(sum(probabilities),1)
         for _ in range(2000):
             result = self.model.bonus('StormBonus')
-            self.assertEqual(result.metadata['regulars'][0],400)
+            self.assertEqual(tuple(result.metadata['regulars']),(400,30,50,200,15,20,100,10))
             for event in result.events[1:]:
                 self.assertLessEqual(len(event['global_indices']),1)
                 factors.add(event['global_factor'])

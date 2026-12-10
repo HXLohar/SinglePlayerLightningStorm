@@ -120,7 +120,7 @@ class ApproximateModel:
             self.targets[name] = fmean(fmean(o[1] for o in r['bonus']['o']) if name == 'StormBonus' else r['payout'] for r in sample)
         fingerprint = canonical({'sources': manifest['sources'], 'reference': self.reference,
                                  'physics': self.physics, 'split': metrics['split_utc'], 'rtp_targets':TARGETS})
-        self.version = 'approx-v7-single-storm-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
+        self.version = 'approx-v8-fixed-storm-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
         self.split = metrics['split_utc']
         numbered = [r for r in self.training if r['outcome'] != 'Leaf']
         boosted = [r for r in numbered if r['boost']]
@@ -187,7 +187,7 @@ class ApproximateModel:
         self.storm_weights = tilt_weights(utilities, self.targets['StormBonus'])
         self.storm_boards = []
         for profile in self.storm_profiles:
-            board = (400,)+profile+(5, 10, 15, 20)
+            board = (400, 30, 50, 200, 15, 20, 100, 10)
             subsets = defaultdict(list)
             for mask in range(1, 256):
                 indices = tuple(i for i in range(8) if mask & (1 << i))
@@ -384,9 +384,9 @@ class ApproximateModel:
                             'multiple_low_2_to_10_count': sum(sum(k == 'Regular' and 2 <= v <= 10 for k,v in b) >= 2 for b in self.batteries),
                             'high_30_to_100_in_each_half_count': sum(all(any(k == 'Regular' and 30 <= v <= 100 for k,v in h) for h in (b[:5],b[5:])) for b in self.batteries),
                             'policy': 'resample complete training configurations, minimum-KL tilt to training EV; no observation-based filtering'},
-                'storm': {'regular_top':400,'factors':STORM_FACTORS,
+                'storm': {'regular_top':400,'regulars':(400,30,50,200,15,20,100,10),'factors':STORM_FACTORS,
                           'conditional_factor_probabilities':self.storm_factor_probabilities,
-                          'policy':'at most one Global per strike; categorical 1/2/3/5 fitted to unboosted training counts; remaining Regular values constructed from joint empirical sums'},
+                          'policy':'at most one Global per strike; categorical 1/2/3/5 fitted to unboosted training counts; fixed user-specified Regular board; subsets match joint empirical sums'},
                 'hotspot_two_peak_probability': self.reference['hotspot']['two_peak_probability'],
                 'fireball': {'reference_single_board_uniform_ev': self.fireball_reference_uniform_ev,
                              'variable_board_calibrated_ev': self.fireball_analytic_ev, 'physics_blend': self.physics_blend,
@@ -396,7 +396,7 @@ class ApproximateModel:
                              'regular_values': self.fireball_values, 'regular_value_weights': self.fireball_value_weights,
                              'trials': self.physics['trials'], 'landing_weights': self.fireball_weights},
                 'limitations': ['Hot Spot EV is template-derived, not measured from complete historical boards',
-                                'Storm lower Regular cells and subset decompositions are constructed; one-Global support is observed, not a proof about all official rounds',
+                                'Storm board follows user specification; subset decompositions are constructed; one-Global support is observed, not a proof about all official rounds',
                                 'boost count distribution and assignment correlations need full-wheel observations',
                                 'Fireball physics is a 2-D prior fitted from one observed geometry, not a recovered 3-D engine',
                                 'Monster Special uses user-confirmed multiplication; raw history semantics differ and weights are recalibrated']}

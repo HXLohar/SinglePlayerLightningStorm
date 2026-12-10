@@ -9,7 +9,9 @@ import sqlite3
 from threading import RLock
 from uuid import uuid4
 
-BASE_BETS = (20, 40, 60, 80, 100, 120, 160, 200, 240, 280, 320, 360, 400, 500, 600, 800, 1000)
+CHIP_VALUES = (10, 50, 250, 1000)
+# Keep older ledger units readable; the UI offers CHIP_VALUES only.
+BASE_BETS = (10, 20, 40, 50, 60, 80, 100, 120, 160, 200, 240, 250, 280, 320, 360, 400, 500, 600, 800, 1000)
 SYMBOL_COUNTS = {'Leaf': 19, 'BatteryCharger': 6, 'MonsterMash': 5,
                  'Fireball': 4, 'HotSpot': 4, 'StormBonus': 1}
 BONUS_CAPS = {'BatteryCharger': 10000, 'MonsterMash': 10000, 'Fireball': 10000,
@@ -56,7 +58,7 @@ class Bets:
 
     @property
     def cost(self):
-        # All supported denominations are multiples of 20, so these costs are exact integer points.
+        # All supported denominations are multiples of 10, so these costs are exact integer points.
         return self.base_bet * (10*sum(self.numbers)+27*self.storm_chaser+78*self.x_chaser)//10
 
     def effective_stake(self, wheel):

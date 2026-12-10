@@ -7,7 +7,7 @@ import json
 import sqlite3
 from threading import RLock
 
-from .core import BASE_BETS, Bets, ResolvedRound, Session, canonical, integer, read_session
+from .core import CHIP_VALUES, Bets, ResolvedRound, Session, canonical, integer, read_session
 from .model import ApproximateModel
 from .statistics import round_preview, summarize
 from .bonuses import symbol_layout
@@ -93,7 +93,7 @@ class GameAPI:
                           'recent_rounds':self._recent,
                           'save_name': self._session.path.name if self._session else None,
                           'can_skip': bool(self._session and not pending and self._session.can_skip()),
-                          'base_bets': BASE_BETS, 'last_round': self._last,
+                          'base_bets': CHIP_VALUES, 'last_round': self._last,
                           'wheel_features': self._features,
                           'wheel_numbers': self._numbers,
                           'model_rtp':getattr(self._model,'rtp_calibration',{}).get('analytic'),
@@ -259,8 +259,8 @@ class GameAPI:
                     if (kind == 'all' or r['skipped'] == (kind == 'skipped'))
                     and (bonus == 'all' or (r['payload']['result']['wheel']['bonus'] or 'Leaf') == bonus)]
         return {'summary':summarize(archive), 'session':archive['session'], 'name':self._archive_path(name).name,
-                'records':[round_preview(r) for r in filtered[page*50:(page+1)*50]],
-                'page':page, 'pages':max(1,(len(filtered)+49)//50), 'filtered_rounds':len(filtered)}
+                'records':[round_preview(r) for r in filtered[page*20:(page+1)*20]],
+                'page':page, 'pages':max(1,(len(filtered)+19)//20), 'filtered_rounds':len(filtered)}
 
     @bridge
     def get_round(self, name, sequence):

@@ -1,5 +1,5 @@
 {
-  "version": "approx-v7-single-storm-c1566d53f0ca",
+  "version": "approx-v8-fixed-storm-c1566d53f0ca",
   "status": "explicit approximate model, not provider-certified",
   "payout_policy": "effective stake times final multiplier; no separate return of stake, user confirmed",
   "training_before_utc": "2026-12-09T00:00:00+00:00",
@@ -19,26 +19,26 @@
     "StormBonus": 20000
   },
   "feature_layout": [
-    "MonsterMash",
+    "BatteryCharger",
     "BatteryCharger",
     "HotSpot",
     "MonsterMash",
+    "Fireball",
+    "Fireball",
     "StormBonus",
-    "BatteryCharger",
-    "Fireball",
-    "HotSpot",
-    "Fireball",
-    "BatteryCharger",
-    "HotSpot",
-    "Fireball",
-    "BatteryCharger",
-    "MonsterMash",
     "MonsterMash",
     "BatteryCharger",
-    "HotSpot",
     "MonsterMash",
+    "HotSpot",
+    "HotSpot",
     "BatteryCharger",
-    "Fireball"
+    "Fireball",
+    "MonsterMash",
+    "Fireball",
+    "BatteryCharger",
+    "BatteryCharger",
+    "MonsterMash",
+    "HotSpot"
   ],
   "feature_layout_policy": "feature positions and number labels are shuffled after bets lock each round",
   "training_no_boost_ev_targets": {
@@ -373,6 +373,16 @@
   },
   "storm": {
     "regular_top": 400,
+    "regulars": [
+      400,
+      30,
+      50,
+      200,
+      15,
+      20,
+      100,
+      10
+    ],
     "factors": [
       1,
       2,
@@ -459,7 +469,7 @@
         0.019914215686274512
       ]
     },
-    "policy": "at most one Global per strike; categorical 1/2/3/5 fitted to unboosted training counts; remaining Regular values constructed from joint empirical sums"
+    "policy": "at most one Global per strike; categorical 1/2/3/5 fitted to unboosted training counts; fixed user-specified Regular board; subsets match joint empirical sums"
   },
   "hotspot_two_peak_probability": 0.2,
   "fireball": {
@@ -650,7 +660,7 @@
   },
   "limitations": [
     "Hot Spot EV is template-derived, not measured from complete historical boards",
-    "Storm lower Regular cells and subset decompositions are constructed; one-Global support is observed, not a proof about all official rounds",
+    "Storm board follows user specification; subset decompositions are constructed; one-Global support is observed, not a proof about all official rounds",
     "boost count distribution and assignment correlations need full-wheel observations",
     "Fireball physics is a 2-D prior fitted from one observed geometry, not a recovered 3-D engine",
     "Monster Special uses user-confirmed multiplication; raw history semantics differ and weights are recalibrated"

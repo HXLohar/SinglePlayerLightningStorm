@@ -3,6 +3,8 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  randomPick:['机选','機選','Random pick','Elección aleatoria'],
+  noHistory:['尚未进行回合','尚未進行回合','No rounds played yet','Aún no se han jugado rondas'],
   appTitle:['Lightning Storm · 单机实验室','Lightning Storm · 單機實驗室','Lightning Storm · Local Lab','Lightning Storm · Laboratorio local'],
   lab:['单机实验室','單機實驗室','Local lab','Laboratorio local'],
   localPlay:['本地游玩','本地遊玩','Local play','Juego local'],
@@ -59,7 +61,7 @@ const messages={
   best:['最佳','最佳','Best','Mejor'],
   mean:['均值','均值','Mean','Media'],
   worst:['最差','最差','Worst','Peor'],
-  timelineNote:['假想线沿用实际下注与跳过，仅替换 Hot Spot／Storm 派彩；余额不足仍继续。负值在零以下裁切，指针仍可查看。','假想線沿用實際下注與跳過，僅替換 Hot Spot／Storm 派彩；餘額不足仍繼續。負值在零以下裁切，游標仍可查看。','Hypothetical lines keep actual wagers and skips, replacing only Hot Spot / Storm payouts. They continue below zero; hover to inspect clipped values.','Las líneas hipotéticas mantienen apuestas y saltos reales y solo sustituyen pagos de Hot Spot / Storm. Continúan bajo cero; usa el cursor para ver los valores recortados.'],
+  timelineNote:['假想线沿用实际下注与跳过，仅替换 Hot Spot／Storm 派彩；余额不足仍继续。负值完整显示，白线标示零余额。','假想線沿用實際下注與跳過，僅替換 Hot Spot／Storm 派彩；餘額不足仍繼續。負值完整顯示，白線標示零餘額。','Hypothetical lines keep actual wagers and skips, replacing only Hot Spot / Storm payouts. Negative balances remain visible; a white line marks zero.','Las líneas hipotéticas mantienen apuestas y saltos reales y solo sustituyen pagos de Hot Spot / Storm. Los saldos negativos se muestran completos; una línea blanca marca el cero.'],
   missingOptions:['{count} 个旧回合缺少选项，沿用实际派彩。','{count} 個舊回合缺少選項，沿用實際派彩。','{count} legacy rounds lack options; actual payouts are retained.','Faltan opciones en {count} rondas antiguas; se mantienen los pagos reales.'],
   ledger:['逐回合明细','逐回合明細','Round ledger','Registro de rondas'],
   allRounds:['全部回合','全部回合','All rounds','Todas las rondas'],

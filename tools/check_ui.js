@@ -31,4 +31,12 @@ assert.equal(axisContext.axis([actual,mean]).top,2500000n);checks++;
 assert.equal(axisContext.axis([actual,mean,best]).top,25000000n);checks++;
 assert.equal(axisContext.axis([points([10000])]).top,1200000n);checks++;
 for(const rows of [[actual,mean],[actual,best],[points(['1000000000000000000000000000000'])]]){const axis=axisContext.axis(rows);assert.ok(axis.step%100000n===0n&&axis.ticks.every(value=>value%100000n===0n));assert.ok(axis.top>=1200000n);checks++;}
+const negativeAxis=axisContext.axis([actual,points([10000,-5898.56])]);
+assert.ok(negativeAxis.bottom<-589856n&&negativeAxis.ticks.includes(0n));checks++;
+vm.runInContext(appSource.slice(appSource.indexOf('function chartLabels('),appSource.indexOf('function renderChart('))+'\nthis.place=chartLabels;',axisContext);
+for(const y of [35,40,100,190,195]){
+  const labels=axisContext.place(['actual','best','mean','worst'].map((key,i)=>({key,y:y+i/10})));
+  assert.equal(labels[0].center,y);checks++;
+  labels.forEach((p,i)=>labels.slice(i+1).forEach(q=>{assert.ok(Math.abs(p.center-q.center)>=36);checks++;}));
+}
 console.log(`${checks} localization, keyboard and chart checks passed.`);
