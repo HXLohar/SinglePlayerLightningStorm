@@ -1,6 +1,7 @@
 """Session statistics derived only from the immutable completed-round ledger."""
 from collections import Counter
 from fractions import Fraction
+from .core import SYMBOL_COUNTS
 
 
 def decimal_points(value):
@@ -44,6 +45,8 @@ def summarize(archive):
     drawdown = 0
     series = [{'sequence':0, 'balance':str(peak), 'skipped':False}]
     symbols, boosts = Counter(), Counter()
+    outcomes={key:{'hits':0,'boosted_hits':0,'max_multiplier':0,'max_payout':'0'} for key in SYMBOL_COUNTS}
+    buckets=[0]*8
     for record in rounds:
         balance = record['balance_after']
         peak = max(peak,balance)
@@ -51,6 +54,16 @@ def summarize(archive):
         series.append({'sequence':record['sequence'], 'balance':str(balance), 'skipped':record['skipped']})
         wheel = record['payload']['result']['wheel']
         symbols[wheel['bonus'] or 'Leaf'] += 1
+        outcome=outcomes[wheel['bonus'] or 'Leaf']
+        outcome['hits']+=1
+        outcome['boosted_hits']+=wheel['boost']>1
+        if not record['skipped']:
+            cost=record['total_bet'];win=record['payout']
+            bucket=0 if win==0 else 1 if 2*win<=cost else 2 if win<cost else 3 if win<3*cost else 4 if win<10*cost else 5 if win<30*cost else 6 if win<100*cost else 7
+            buckets[bucket]+=1
+            if record['effective_stake']>0:
+                outcome['max_multiplier']=max(outcome['max_multiplier'],record['payload']['result']['multiplier'] or 0)
+                outcome['max_payout']=str(max(int(outcome['max_payout']),win))
         if wheel['boost'] > 1:
             boosts[wheel['boost']] += 1
     return {'rounds':len(rounds), 'paid_rounds':len(paid), 'skipped_rounds':len(rounds)-len(paid),
@@ -59,7 +72,10 @@ def summarize(archive):
             'starting_balance':str(session['starting_balance']), 'ending_balance':str(session['balance']),
             'gross_return':payout/wager if wager else None,
             'max_drawdown':str(drawdown), 'peak_balance':str(peak),
-            'symbols':dict(symbols), 'boosts':dict(boosts), 'balance_series':series,
+            'symbols':dict(symbols), 'boosts':dict(boosts), 'outcomes':outcomes,
+            'return_distribution':[{'label':label,'count':count,'percent':100*count/len(paid) if paid else 0}
+                                   for label,count in zip(('0','(0, 0.5×]','(0.5×, 1×)','[1×, 3×)','[3×, 10×)','[10×, 30×)','[30×, 100×)','[100×, ∞)'),buckets)],
+            'balance_series':series,
             'counterfactual':alternate_timelines(archive)}
 
 

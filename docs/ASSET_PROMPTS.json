@@ -80,6 +80,14 @@
       "path": "lightning_storm/ui/assets/random-dice.png",
       "tool": "built-in image_gen",
       "transparent_background": true
+    },
+    {
+      "name": "game-logo",
+      "path": "lightning_storm/ui/assets/game-logo.png",
+      "tool": "built-in image_gen",
+      "transparent_background": true,
+      "reference_generation_prompt": "Original compact lightning laboratory emblem: central bolt, storm cloud and partial gear ring; polished dimensional game icon, square, no text, transparent background.",
+      "prompt": "Use case: precise-object-edit. Edit target: provided game emblem. Change the theme to deep navy and sapphire blue. Replace all emerald green cloud and enamel areas with deep navy, midnight blue and sapphire blue. Replace the mint-green tint of the central lightning bolt with icy blue-white light. Electric arcs stay cyan-blue. Gear frame becomes dark blue gunmetal with restrained silver-blue edges instead of bright gold. Preserve the strong silhouette, gear/cloud/lightning geometry, centered square composition, polished dimensional game-logo style and genuinely transparent background. No text or letters. The dominant theme color must be deep blue, not green."
     }
   ],
   "user_asset": {

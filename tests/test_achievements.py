@@ -1,0 +1,128 @@
+from dataclasses import asdict
+from pathlib import Path
+import csv
+import tempfile
+import unittest
+
+from lightning_storm.achievements import Achievements, eligible
+from lightning_storm.bonuses import battery_charger, hot_spot, lightning_storm
+from lightning_storm.core import Bets, ResolvedRound, Session, WheelResult
+
+
+def record(bonus=None, choice=0, *, value=500, name='Fireball', number=1, boost=1,
+           method='manual', skipped=False, bets=None, balance=10000, sequence=1):
+    bets=bets or Bets.full()
+    wheel=WheelResult(number,bonus.bonus if bonus else name,bonus.boost if bonus else boost) if number else WheelResult()
+    result=bonus.resolved(wheel,choice) if bonus else ResolvedRound(wheel,value if number else None)
+    result.details['choice_method']=method
+    effective=0 if skipped else bets.effective_stake(wheel)
+    cost=0 if skipped else bets.cost;payout=effective*(result.multiplier or 0)
+    return {'sequence':sequence,'settled_at':'2026-12-11T02:00:00+08:00','skipped':skipped,
+            'total_bet':cost,'effective_stake':effective,'payout':payout,'net':payout-cost,
+            'balance_before':balance+cost-payout,'balance_after':balance,
+            'payload':{'bets':asdict(bets),'result':asdict(result)}}
+
+
+class AchievementTests(unittest.TestCase):
+    def test_progress_cannot_overwrite_the_bundled_catalog(self):
+        import lightning_storm.achievements as module
+        with self.assertRaises(ValueError):Achievements(Path(module.__file__).parent)
+
+    def test_catalog_translations_ids_difficulty_and_cross_save_csv(self):
+        with tempfile.TemporaryDirectory() as directory:
+            a=Achievements(directory);b=Achievements(directory)
+            self.assertEqual(len(a.catalog),31)
+            for row in a.catalog:
+                for language in ('zh_Hans','zh_Hant','en','es'):
+                    self.assertTrue(row['name_'+language]);self.assertTrue(row['description_'+language])
+            same=[r for r in a.catalog if r['name_zh_Hant']=='雙喜臨門']
+            self.assertEqual({r['id'] for r in same},{'double500','both_chasers'})
+            self.assertEqual(next(r['stars'] for r in a.catalog if r['id']=='same_number'),'4')
+            a.record([record(value=300)],False,'first.sqlite')
+            b.unlock({'degenerate'},'2026-12-11T02:01:00+08:00','second.sqlite')
+            rows={r['id']:r for r in Achievements(directory).public()}
+            self.assertTrue(rows['win_300']['unlocked_at']);self.assertTrue(rows['degenerate']['unlocked_at'])
+            self.assertEqual(rows['win_300']['save_name'],'first.sqlite')
+            with a.path.open(encoding='utf-8-sig',newline='') as source:
+                self.assertEqual(len(list(csv.DictReader(source))),31)
+
+    def test_multiplier_and_cash_thresholds_and_maximum_bonuses(self):
+        for target in (300,500,1000,2000,3000,5000):
+            self.assertTrue(eligible('multiplier',str(target),[record(value=target)],False))
+            self.assertFalse(eligible('multiplier',str(target),[record(value=target-1)],False))
+        for target in (100000,1000000,10000000,100000000):
+            self.assertTrue(eligible('bankroll',str(target),[record(balance=target)],False))
+            self.assertFalse(eligible('bankroll',str(target),[record(balance=target)],True))
+        for name in ('BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus'):
+            cap=20000 if name=='StormBonus' else 10000
+            self.assertTrue(eligible('maximum',name,[record(name=name,value=cap)],False))
+            self.assertFalse(eligible('maximum',name,[record(name=name,value=cap,skipped=True)],False))
+        r=record(value=500)
+        self.assertLess(r['payout']/r['total_bet'],500)
+        self.assertTrue(eligible('multiplier','500',[r],False))
+        self.assertTrue(eligible('debt','',[record(number=None,balance=-30000)],True))
+        self.assertFalse(eligible('debt','',[record(number=None,balance=-29999)],True))
+
+    def test_battery_paths_boosts_and_legacy_missing_details(self):
+        bad=battery_charger([('Regular',2),('Global',2)]+[('Regular',5)]*8,['green'])
+        self.assertTrue(eligible('bad_battery','',[record(bad)],False))
+        boosted=battery_charger(bad.metadata['batteries'],['green'],boost=2)
+        self.assertFalse(eligible('bad_battery','',[record(boosted)],False))
+        good=battery_charger([('Global',2),('Regular',100)]+[('Regular',5)]*8,['green','green'],boost=3)
+        self.assertTrue(eligible('good_battery','',[record(good)],False))
+        no_double=battery_charger(good.metadata['batteries'],['red','green'],boost=3)
+        self.assertFalse(eligible('good_battery','',[record(no_double)],False))
+        self.assertFalse(eligible('good_battery','',[record(name='BatteryCharger')],False))
+
+    def test_manual_random_unique_peak_and_double_area(self):
+        board=[3]*108;board[0]=100
+        bonus=hot_spot(board,[r*9+c for r in range(3) for c in range(3)])
+        self.assertTrue(eligible('eagle','',[record(bonus,method='manual')],False))
+        self.assertFalse(eligible('eagle','',[record(bonus,method='random')],False))
+        self.assertTrue(eligible('coincidence','',[record(bonus,method='random')],False))
+        self.assertFalse(eligible('coincidence','',[record(bonus,method='manual')],False))
+        board[1]=100;tie=hot_spot(board,bonus.metadata['doubled_cells'])
+        self.assertFalse(eligible('eagle','',[record(tie)],False))
+        self.assertTrue(eligible('coincidence','',[record(tie,method='random')],False))
+        missing=record(bonus);missing['payload']['result']['details'].pop('choice_method')
+        self.assertFalse(eligible('eagle','',[missing],False))
+
+    def test_selected_storm_top_chasers_and_fifty_boost(self):
+        bonus=lightning_storm([400,30,50,200,15,20,100,10],[2,3,5],[([0],None),([1],None),([2],None)],boost=2)
+        self.assertTrue(eligible('storm_top','',[record(bonus,0)],False))
+        self.assertFalse(eligible('storm_top','',[record(bonus,1)],False))
+        self.assertTrue(eligible('both_chasers','',[record(bonus)],False))
+        self.assertFalse(eligible('both_chasers','',[record(bonus,bets=Bets.from_numbers({1:1}))],False))
+        self.assertTrue(eligible('boost50','',[record(boost=50)],False))
+        self.assertFalse(eligible('boost50','',[record(boost=50,bets=Bets.from_numbers({2:1}))],False))
+
+    def test_streaks_break_on_other_rounds_skips_or_nonparticipation(self):
+        storm=record(name='StormBonus');leaf=record(number=None);win=record(value=500)
+        self.assertTrue(eligible('chain_storm','',[storm,storm],False))
+        self.assertFalse(eligible('chain_storm','',[storm,leaf,storm],False))
+        self.assertTrue(eligible('double500','',[win,win],False))
+        self.assertFalse(eligible('double500','',[win,record(value=499)],False))
+        self.assertTrue(eligible('same_number','',[record(number=7)]*3,False))
+        self.assertFalse(eligible('same_number','',[record(number=7),record(number=8),record(number=7)],False))
+        for count in (5,7,10):
+            self.assertTrue(eligible('leaf_streak',str(count),[leaf]*count,False))
+            self.assertFalse(eligible('leaf_streak',str(count),[leaf]*(count-1)+[record(number=None,skipped=True)],False))
+        self.assertTrue(eligible('prophet','',[record(number=None,skipped=True)]*5,False))
+        self.assertFalse(eligible('prophet','',[record(number=None,skipped=True)]*4+[leaf],False))
+
+    def test_reconcile_recovers_committed_rounds_but_streaks_do_not_cross_saves(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for i in range(2):
+                with Session(directory) as session:
+                    for n in range(3):session.record_round(str(n),Bets.full(),ResolvedRound(WheelResult()))
+                    if i==1:session.record_round('win',Bets.from_numbers({1:1}),ResolvedRound(WheelResult(1,'Fireball'),500))
+            store=Achievements(directory);store.reconcile();rows={r['id']:r for r in store.public()}
+            self.assertTrue(rows['win_500']['unlocked_at']);self.assertFalse(rows['leaf_5']['unlocked_at'])
+            self.assertFalse(store.reconcile())
+
+    def test_skips_never_unlock_other_criteria(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store=Achievements(directory)
+            r=record(value=10000,boost=50,balance=100000000,skipped=True)
+            for row in store.catalog:
+                self.assertFalse(eligible(row['rule'],row['target'],[r],True),row['id'])

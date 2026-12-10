@@ -86,6 +86,12 @@ class BonusTests(unittest.TestCase):
         self.assertEqual(result.options, (10000,))
         self.assertIn('replace_doubles_at_cap', [e['step'] for e in result.events])
 
+    def test_fireball_boost_alone_can_convert_all_doubles_to_cap(self):
+        result=fireball([None]+[200]*148,[0],boost=50)
+        self.assertEqual(result.options,(10000,))
+        event=next(e for e in result.events if e['step']=='replace_doubles_at_cap')
+        self.assertEqual(event['after'],(10000,)*149)
+
     def test_wheel_has_nineteen_leaf_and_twenty_single_number_sectors(self):
         class Fixed:
             def __init__(self, value): self.value = value

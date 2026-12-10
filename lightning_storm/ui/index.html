@@ -12,8 +12,9 @@
 </head>
 <body>
   <header>
-    <div class="brand"><span class="bolt">ϟ</span><div>LIGHTNING <b>STORM</b><small><span data-i18n="lab">單機實驗室 </span> ／ <span data-i18n="localPlay">／ LOCAL PLAY</span></small></div></div>
+    <div class="brand"><img class="game-logo" src="assets/game-logo.png" alt=""><div>LIGHTNING <b>STORM</b><small><span data-i18n="lab">單機實驗室 </span> ／ <span data-i18n="localPlay">／ LOCAL PLAY</span></small></div></div>
     <nav data-i18n-aria="menu"><button id="play-tab" class="tab active" data-i18n="play">遊玩</button><button id="history-tab" disabled class="tab" data-i18n="history">統計與回顧</button></nav>
+    <button id="achievements-button" class="quiet achievements-button" aria-haspopup="dialog" data-i18n-aria="achievements">🏆 <span id="achievement-count">0/31</span></button>
     <button id="language-picker" class="language-globe" aria-haspopup="dialog" data-i18n-aria="language"><img src="assets/language-globe.png" alt="" aria-hidden="true"></button>
     <button id="bankroll-button" class="bank" aria-haspopup="dialog"><strong id="balance">10,000</strong><span>PTS</span></button>
     <button id="new-game" class="quiet" data-i18n="newGame">＋ 新遊戲</button>
@@ -43,7 +44,7 @@
       <div class="section-head"><div><small data-i18n="result">03 / ROUND RESULT</small><h2 id="result-heading" data-i18n="result">回合結果</h2></div></div>
       <div id="result"><div class="empty"><span>—</span><p data-i18n="recordHint"></p></div></div>
     </aside>
-      <div class="round-actions"><button id="spin" class="round-action primary" disabled aria-keyshortcuts="Space Enter"><span class="action-icon" aria-hidden="true">▶</span><span data-i18n="spin"></span><kbd data-i18n="startShortcut"></kbd></button><button id="skip" class="round-action skip" aria-keyshortcuts="S" disabled><span class="action-icon" aria-hidden="true">↷</span><span data-i18n="skip"></span><kbd>S</kbd></button></div>
+      <div class="round-actions"><button id="spin" class="round-action primary" disabled aria-keyshortcuts="Space Enter"><span class="action-icon" aria-hidden="true">▶</span><span data-i18n="spin"></span><span class="hotkeys" aria-hidden="true"><kbd>Space</kbd><kbd>Enter</kbd></span></button><button id="skip" class="round-action skip" aria-keyshortcuts="S" disabled><span class="action-icon" aria-hidden="true">↷</span><span data-i18n="skip"></span><kbd class="hotkey" aria-hidden="true">S</kbd></button></div>
       <p class="fine" id="skip-hint" data-i18n="skipHint"></p>
     </div>
   </main>
@@ -51,7 +52,7 @@
     <div class="history-heading"><div><small data-i18n="archive">SESSION ARCHIVE / REVIEW ONLY</small><h1 data-i18n="archiveTitle">每一場風暴，都有跡可循。</h1></div><div class="archive-picker"><label for="save-picker" data-i18n="chooseSave">選擇存檔</label><select id="save-picker"></select><button id="refresh-history" class="quiet" data-i18n="refresh">重新整理</button><button id="back-play" class="quiet" data-i18n="back">返回遊玩 →</button></div></div>
     <p id="archive-note" class="fine" data-i18n="archive">存檔僅供回顧；新遊戲另建 session。</p>
     <div id="stats-cards" class="stats-cards"></div>
-    <div id="distribution-summary" class="distribution-summary"></div>
+    <div id="distribution-summary" class="distribution-summary"></div><div class="panel ratio-panel"><h2 data-i18n="returnDistribution"></h2><p class="fine" data-i18n="returnDistributionHelp"></p><div id="return-distribution" class="return-distribution"></div></div>
     <div class="panel chart-panel"><div class="section-head"><div><small data-i18n="chart">BANKROLL / ROUND BY ROUND</small><h2 data-i18n="chart">餘額走勢</h2></div><span id="chart-hover" class="chart-hover" data-i18n="chartHint">移動游標查看每回合餘額</span></div><div class="chart-legend"><span class="actual" data-i18n="actual"></span><label class="best"><input type="checkbox" data-timeline-toggle="best"><span data-i18n="best"></span></label><label class="mean"><input type="checkbox" data-timeline-toggle="mean" checked><span data-i18n="mean"></span></label><label class="worst"><input type="checkbox" data-timeline-toggle="worst"><span data-i18n="worst"></span></label></div><div id="balance-chart"></div><p id="timeline-note" class="fine"></p></div>
     <div class="history-columns"><div class="panel history-list"><div class="section-head"><div><small data-i18n="ledger">COMPLETE ROUND LEDGER</small><h2 data-i18n="ledger">逐回合明細</h2></div><div class="filters"><select id="kind-filter" data-i18n-aria="allRounds"><option value="all" data-i18n="allRounds">全部回合</option><option value="paid" data-i18n="paid">已下注</option><option value="skipped" data-i18n="skipped">已跳過</option></select><select id="bonus-filter" data-i18n-aria="allResults"><option value="all" data-i18n="allResults">全部結果</option><option value="Leaf" data-i18n="Leaf">Evo Leaf</option><option value="BatteryCharger" data-i18n="BatteryCharger">Battery Charge</option><option value="MonsterMash" data-i18n="MonsterMash">Monster Mash</option><option value="Fireball" data-i18n="Fireball">Fireball</option><option value="HotSpot" data-i18n="HotSpot">Hot Spot</option><option value="StormBonus" data-i18n="StormBonus">Lightning Storm</option></select></div></div>
       <div class="table-scroll"><table><thead><tr><th data-i18n="round">回合</th><th data-i18n="result">結果</th><th data-i18n="wager">下注</th><th data-i18n="payout">派彩</th><th data-i18n="net">淨損益</th><th data-i18n="balance">餘額</th></tr></thead><tbody id="history-rows"></tbody></table></div>
@@ -62,6 +63,7 @@
   <dialog id="chip-dialog" aria-labelledby="chip-heading"><div class="dialog-heading"><div><small data-i18n="chooseChip">CHOOSE YOUR CHIP</small><h2 id="chip-heading" data-i18n="chooseChip">選擇籌碼面額</h2></div><button id="close-chips" data-i18n-aria="close">×</button></div><div id="chip-options" class="chip-options"></div><p class="fine" data-i18n="chipDialogHint">點選一個面額即可選用；已放置的投注保持不變。</p></dialog>
   <dialog id="language-dialog" aria-labelledby="language-heading"><div class="dialog-heading"><h2 id="language-heading" data-i18n="language"></h2><button id="close-language" data-i18n-aria="close">×</button></div><div id="language-options" class="language-options"><button data-language="zh-Hans" lang="zh-Hans">简中</button><button data-language="zh-Hant" lang="zh-Hant">繁中</button><button data-language="en" lang="en">English</button><button data-language="es" lang="es">Español</button></div></dialog>
   <dialog id="degenerate-dialog" aria-labelledby="degenerate-heading"><h2 id="degenerate-heading" data-i18n="degenerate"></h2><p data-i18n="degeneratePrompt"></p><div class="mode-actions"><button id="cancel-degenerate" data-i18n="cancel"></button><button id="enable-degenerate" class="primary" data-i18n="activate"></button></div></dialog>
+  <dialog id="achievements-dialog" aria-labelledby="achievements-heading"><div class="dialog-heading"><h2 id="achievements-heading" data-i18n="achievements"></h2><button id="close-achievements" data-i18n-aria="close">×</button></div><p class="fine" data-i18n="achievementsHelp"></p><div id="achievement-list"></div></dialog>
   <footer><span data-i18n="offline">OFFLINE · NO REAL MONEY</span><span data-i18n="allChoicesSaved">完整記錄每一次選擇</span></footer>
 </body>
 </html>

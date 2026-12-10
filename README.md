@@ -85,13 +85,13 @@ py -3.13 -m lightning_storm --sample 20 --seed 42
 - `fireball`：149 格及落點路徑，包含 Double 重投及全滿 10,000 後替換 Double。
 
 所有索引從 0 開始；Hot Spot 為 12 列 × 9 欄。`BonusResult.resolved(wheel, choice)` 用於選擇後產生可結算結果；多選 Bonus 不傳 choice 時只觀察，不能作為有中獎下注的結算。
-Monster 依使用者確認的規則：`+12 ×2 +4 = (12+4)×2 = 32×`。原始樣本的 Special 與已解碼派彩語意不同，配置權重重新校準以保留訓練 EV；舊存檔保留原始結果。
+Monster 依使用者確認的規則：`+12 ×4 +4 = (12+4)×4 = 64×`。原始樣本的 Special 與已解碼派彩語意不同，配置權重重新校準以保留訓練 EV；舊存檔保留原始結果。
 
 `lightning_storm.model.ApproximateModel(seed=42)` 提供五種 Bonus 與整輪生成。依使用者授權採自擬演算法，並以歷史訓練資料擬合、保留日期驗證。
 Fireball 每輪重建數值和 Double 個數；Battery 重抽整組歷史初始配置，以樣本優先，沒有強制 Double 在前半段。模型限制與 EV／分布驗證見 [docs/MODEL_VALIDATION.md](docs/MODEL_VALIDATION.md)。
 Hot Spot 母盤、Fireball 物理係數、Storm 子集及 boost 個數仍含假設，不能聲稱已還原官方生成分布。
 
-目前 `approx-v8-fixed-storm` 模型已按 [LiveCasinoData](https://livecasinodata.com/games/lightning-storm/rtp) 與[公開規則](https://assets.lotoquebec.com/ressources/assets/v3/assets/blt8296e79a7001648c/bltbfd23ddc1131401b/681e39145c0fad54d95dac98/Lightning_Storm_EN.pdf)的理論 RTP 約束校準：每個號碼 95.13%、Storm Chaser 95.12%、X Chaser 95.13%、二十號加兩種 Chaser 的參考策略 95.1291%。依據是本機模型的解析期望，並非還原官方生成演算法；Hot Spot／Storm 假設事前隨機選擇。更新後 100 萬回合獨立模擬全包約 94.83%（95% 近似區間 93.73%–95.93%），短期 session 支付率會波動。
+目前 `approx-v9-value-support` 模型已按 [LiveCasinoData](https://livecasinodata.com/games/lightning-storm/rtp) 與[公開規則](https://assets.lotoquebec.com/ressources/assets/v3/assets/blt8296e79a7001648c/bltbfd23ddc1131401b/681e39145c0fad54d95dac98/Lightning_Storm_EN.pdf)的理論 RTP 約束校準：每個號碼 95.13%、Storm Chaser 95.12%、X Chaser 95.13%、二十號加兩種 Chaser 的參考策略 95.1291%。依據是本機模型的解析期望，並非還原官方生成演算法；Hot Spot／Storm 假設事前隨機選擇。更新後 100 萬回合獨立模擬全包約 95.11%（95% 近似區間 93.98%–96.23%），短期 session 支付率會波動。
 校準僅調整 boost 個數及各 Bonus 的 boost 倍率權重，沒有餘額／下注回饋或補發派彩。每局重新配號讓單號事前 RTP 相同；Chaser 自動代投當局對應的所有號碼，與原注合併。四種 Bonus 仍上限 10,000×、Storm 20,000×，無金額上限。重新開啟遊戲後使用新模型，舊存檔保留原模型版本與結果。
 
 ```powershell
@@ -125,3 +125,14 @@ Boost 的真實每輪個數與分配尚待全輪資料，近似模型在 2–5 �
 每次輪盤停在 Bonus 後先停 500ms，開啟 Bonus 圖示介紹 750ms，才進入選擇／演出；介紹與演出期間均鎖定下一回合。輪盤 boost 標籤沿用歷史卡片的綠／藍／紫／金分級。
 
 餘額按鈕只顯示金額與 PTS。在五秒內點七次會彈出確認，確認後為當前存檔啟用退化模式（Degenerate mode），允許下注後的餘額最低達 −30,000 PTS。下注驗證與結算均強制此界線，負債時仍能依既有跳過限制跳過；模式及啟用時間保存在存檔，新遊戲恢復普通模式。舊檔保持唯讀，缺少新欄位時按普通模式解讀。
+
+
+2026-12-11 數值、統計與成就更新：Monster 新生成的普通符號為 1–50，金色為 ×4／×5／×6，依新支持集重新校準 EV／RTP。Fireball 初始普通格只允許 5、10、15、20、30、40、50、60、75、100、125、150、200、500；500 暫定每個普通格 0.001%，這是本地近似參數。若 boost／Double 令所有普通格達 10,000，Double 也改為 10,000。舊回合的顯示及通用歷史算術保留原值。
+
+落點統計在圖片下顯示擊中次數（帶 boost 次數）；兩者包含跳過回合。最大贏得倍率及金額僅取未跳過且實際參與的回合，分別取峰值。新增八組回合支付分佈，以每回合總獎金／總成本計算次數與百分比，不含跳過。假想最佳／均值／最差曲線，各自從首次與實際餘額不同的前一點開始畫；始終相同時不重畫該虛線。
+
+所有快捷鍵以按鈕右上角的標籤顯示：開始 Space／Enter、跳過 S、機選 R、關閉已完成 Bonus 為 Space。R 僅在待選階段有效，並把機選來源寫入回合；手選、機選與關閉時的自動選擇分別保存。左上及旋轉中的右側符號採深藍生成 Logo，Storm Chaser 使用閃電風暴圖片，X Chaser 為傾斜 x。
+
+頂部獎盃按鈕開啟 31 項全域成就。定義、難度及四語文字在 `lightning_storm/achievements.csv`；同一存檔目錄的進度在 `saves/achievements.csv`（自訂 `--save-dir` 時跟隨該目錄），內含翻譯、解鎖時間、來源存檔與回合。CSV 以程序間鎖定及原子替換更新，避免多視窗互相覆蓋。啟動時核對既有已提交帳本，可回補可判定的成就或恢復 CSV 中斷寫入；舊回合缺選擇來源時，不推定手選／機選成就。
+
+成就獎金門檻採命中格最終倍率，門檻為至少 X 倍；兩項同名「雙喜臨門」使用不同 ID。連續條件限同一存檔，任意中間回合會打斷；新遊戲保留已解鎖成就。除「預言家」指定的五次跳過外，跳過不解鎖；啟用退化模式是獨立模式事件。資金挑戰判定達標結算當時未啟用退化模式；超級退化判定結算餘額 −30,000。「三連」難度為 4★。圖示、統計及成就均支援四語。

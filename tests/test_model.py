@@ -6,7 +6,7 @@ import unittest
 
 from lightning_storm import Bets, ResolvedRound, Session, WheelResult, read_session
 from lightning_storm.bonuses import monster_mash
-from lightning_storm.model import ApproximateModel, battery_ev, fireball_distribution, tilt_weights, value_kernel
+from lightning_storm.model import ApproximateModel, battery_ev, fireball_distribution, tilt_weights, value_kernel, FIREBALL_VALUES, FIREBALL_500_PROBABILITY
 from lightning_storm.physics import estimate_landings, geometry
 
 
@@ -46,6 +46,22 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(all(len(r.metadata['pockets']) == 149 for r in results))
         self.assertGreater(sum(r.metadata['outlier_count'] >= 2 for r in results), 180)
         self.assertTrue(all(0 < r.options[0] <= 10000 for r in results))
+
+    def test_requested_monster_and_fireball_initial_value_support(self):
+        m=self.model
+        self.assertEqual(m.fireball_values,FIREBALL_VALUES)
+        self.assertEqual(m.fireball_value_weights[-1],FIREBALL_500_PROBABILITY)
+        regulars=set();gold=set()
+        for reels in m.monsters:
+            for kind,value in reels:
+                (regulars if kind=='Regular' else gold).add(value)
+        self.assertEqual(regulars,set(range(1,51)))
+        self.assertEqual(gold,{4,5,6})
+        for _ in range(100):
+            monster=m.bonus('MonsterMash')
+            self.assertTrue(all(1<=v<=50 if k=='Regular' else v in (4,5,6) for k,v in monster.metadata['reels']))
+            fire=m.bonus('Fireball')
+            self.assertTrue(all(v is None or v in FIREBALL_VALUES for v in fire.metadata['pockets']))
 
     def test_fireball_exact_fixed_board_distribution_includes_double_and_cap(self):
         law = fireball_distribution([None]+[5]*148, [1/149]*149)

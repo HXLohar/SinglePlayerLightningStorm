@@ -13,6 +13,24 @@ from test_app import FixedModel
 
 
 class StatisticsTests(unittest.TestCase):
+    def test_round_return_bucket_boundaries_and_skipped_peak_exclusion(self):
+        amounts=[0,500,510,990,1000,2990,3000,9990,10000,29990,30000,99990,100000]
+        records=[];balance=1000000
+        for i,payout in enumerate(amounts,1):
+            balance+=payout-1000
+            records.append({'sequence':i,'skipped':False,'total_bet':1000,'payout':payout,
+                            'effective_stake':10 if payout else 0,'balance_after':balance,
+                            'payload':{'result':{'wheel':{'bonus':'Fireball','number':1,'boost':2},
+                                                 'multiplier':payout//10 if payout else None,'details':{}}}})
+        records.append({'sequence':14,'skipped':True,'total_bet':0,'payout':0,'effective_stake':0,
+                        'balance_after':balance,'payload':{'result':{'wheel':{'bonus':'BatteryCharger','number':2,'boost':50},
+                                                                     'multiplier':10000,'details':{}}}})
+        result=summarize({'session':{'starting_balance':1000000,'balance':balance},'rounds':records})
+        self.assertEqual([b['count'] for b in result['return_distribution']],[1,1,2,2,2,2,2,1])
+        self.assertAlmostEqual(sum(b['percent'] for b in result['return_distribution']),100)
+        self.assertEqual(result['outcomes']['Fireball'],{'hits':13,'boosted_hits':13,'max_multiplier':10000,'max_payout':'100000'})
+        self.assertEqual(result['outcomes']['BatteryCharger'],{'hits':1,'boosted_hits':1,'max_multiplier':0,'max_payout':'0'})
+
     def test_paid_skip_denominator_and_curve_reconcile(self):
         with tempfile.TemporaryDirectory() as directory:
             with Session(directory) as session:

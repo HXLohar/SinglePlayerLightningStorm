@@ -21,7 +21,7 @@ class Fixtures:
         board[10] = 100
         self.bonuses = [
             battery_charger([('Regular',5),('Global',2)]+[('Regular',v) for v in (5,10,15,20,30,40,50,100)],['red','green']+['red']*7),
-            monster_mash([('Regular',12),('Special',2),('Regular',4)]),
+            monster_mash([('Regular',12),('Special',4),('Regular',4)]),
             fireball([None]+[5]*148,[0,1]),
             hot_spot(board,[r*9+c for r in range(3) for c in range(3)],boost=2),
             lightning_storm([400,30,50,200,15,20,100,10],[2,3,5],[([6],1),([4],0),([1,7],2)]),
@@ -120,9 +120,9 @@ CHECKS = r"""
   document.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true}));assert(!document.getElementById('stage').classList.contains('feature-overlay'),'Space first closes the completed Bonus');
   document.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true}));document.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',repeat:true,bubbles:true,cancelable:true}));await until(()=>!busy&&state.last_round?.sequence===2);assert(state.completed_rounds===2,'Space starts one round and ignores held-key repeats');
   assert(document.querySelectorAll('#stage .reel').length===3,'Monster renders three reels');
-  assert(state.last_round.payout===640,'Monster +12 x2 +4 pays 32x');checkBonusFit();
+  assert(state.last_round.payout===1280,'Monster +12 x4 +4 pays 64x');checkBonusFit();
   assert(lastFeaturePresentation.settled.join(',')==='0,1,2'&&lastFeaturePresentation.duration_ms>=890,'Monster settles one reel every 0.3 seconds');
-  assert(document.querySelector('#stage .landed .multiplicative').textContent==='×2','Special shows a gold multiplier');
+  assert(document.querySelector('#stage .landed .multiplicative').textContent==='×4','Special shows a gold multiplier');
   assert(lastFeaturePresentation.strip_lengths.every(n=>n>16)&&document.querySelectorAll('#stage .virtual-strip').length===3,'Monster uses full virtual reel strips');
   await click('spin',()=>state.last_round?.sequence===3);
   assert(!!document.querySelector('#stage canvas'),'Fireball canvas renders');const fireCanvas=document.querySelector('#stage canvas'),fireBody=document.querySelector('#stage .bonus-body');assert(fireCanvas.getBoundingClientRect().height>fireBody.clientHeight*.75,'Fireball board fills the available body height');assert(fireCanvas.dataset.finalPocket==='1','Fireball marks the final landing with an orange circle');

@@ -48,4 +48,8 @@ for(const a of [35,100,195])for(const b of [35,100,195])for(const c of [35,100,1
 const presentationSource=fs.readFileSync(path.join(root,'presentations.js'),'utf8');
 const stripContext=vm.createContext({});vm.runInContext(presentationSource.split('\n').find(line=>line.startsWith('function monsterStrip('))+'\nthis.strip=monsterStrip;',stripContext);
 for(const reels of [[['Regular',12],['Special',2],['Regular',4]],[['Regular',3],['Regular',20],['Global',5]]])for(let i=0;i<3;i++){const strip=stripContext.strip(reels,i);assert.equal(JSON.stringify(strip.items[strip.landing]),JSON.stringify(reels[i]));assert.equal(strip.items.slice(strip.landing-1,strip.landing+2).length,3);checks++;}
+vm.runInContext(appSource.split('\n').find(line=>line.startsWith('function timelineStart('))+'\nthis.start=timelineStart;',axisContext);
+assert.equal(axisContext.start(points([10,20,30,40]),points([10,20,35,45])),1);checks++;
+assert.equal(axisContext.start(points([10,20,30]),points([10,20,30])),-1);checks++;
+assert.equal(axisContext.start(points([10,20,30]),points([10,22,30])),0);checks++;
 console.log(`${checks} localization, keyboard, reels and chart checks passed.`);

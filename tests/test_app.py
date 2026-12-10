@@ -2,9 +2,11 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from lightning_storm.app import GameAPI, transport, WINDOW_TITLES
-from lightning_storm.bonuses import hot_spot, lightning_storm
+from lightning_storm.bonuses import hot_spot, lightning_storm, fireball
+from lightning_storm.achievements import Achievements
 from lightning_storm.core import Bets, WheelResult, read_session
 
 
@@ -94,6 +96,34 @@ class AppTests(unittest.TestCase):
         self.assertEqual(tuple(pending['board']['globals']),(2,3,5))
         self.assertNotIn('options',str(pending))
         self.assertNotIn('events',pending['board'])
+
+    def test_random_choice_method_is_saved_and_retry_cannot_change_it(self):
+        self.api.start_round('random',self.bets);self.api.reveal_wheel('random')
+        self.assertFalse(self.api.choose('random',0,'unknown')['ok'])
+        self.assertTrue(self.api.choose('random',0,'random')['ok'])
+        self.assertFalse(self.api.choose('random',0,'manual')['ok'])
+        response=self.api.complete_round('random')
+        self.assertEqual(response['state']['last_round']['payload']['result']['details']['choice_method'],'random')
+        self.assertTrue(self.api.choose('random',0,'random')['ok'])
+        self.assertFalse(self.api.choose('random',0,'manual')['ok'])
+
+    def test_csv_failure_does_not_repeat_settlement_and_can_recover(self):
+        self.model.bonus=fireball([500]*149,[0])
+        self.api.start_round('csv-recovery',self.bets);self.api.reveal_wheel('csv-recovery')
+        with patch.object(self.api._achievements,'_write',side_effect=OSError('simulated CSV failure')):
+            self.assertFalse(self.api.complete_round('csv-recovery')['ok'])
+        state=self.api.get_state()['state']
+        self.assertIsNone(state['pending']);self.assertEqual(state['completed_rounds'],1)
+        self.assertEqual(self.api.complete_round('csv-recovery')['state']['balance'],state['balance'])
+        recovered=Achievements(self.temp.name);recovered.reconcile()
+        self.assertTrue(next(r for r in recovered.public() if r['id']=='win_500')['unlocked_at'])
+
+    def test_achievement_unlocks_persist_across_new_games(self):
+        self.api.enable_degenerate()
+        self.assertTrue(self.api.new_game()['ok'])
+        self.assertFalse(self.api.get_state()['state']['degenerate_mode'])
+        achievement=next(r for r in self.api.get_achievements()['achievements'] if r['id']=='degenerate')
+        self.assertTrue(achievement['unlocked_at'])
 
     def test_leaf_waits_for_completion_and_retries_are_safe(self):
         self.model.bonus=None

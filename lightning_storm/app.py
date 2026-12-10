@@ -11,6 +11,7 @@ from .core import CHIP_VALUES, Bets, ResolvedRound, Session, canonical, integer,
 from .model import ApproximateModel
 from .statistics import round_preview, summarize
 from .bonuses import symbol_layout
+from .achievements import Achievements
 
 UI = Path(__file__).with_name('ui')
 WINDOW_TITLES = {'zh-Hans':'Lightning Storm · 单机实验室', 'zh-Hant':'Lightning Storm · 單機實驗室',
@@ -72,6 +73,9 @@ class GameAPI:
         self._recent = []
         self._window = None
         self._requests = {}
+        self._achievements = Achievements(self._directory)
+        self._achievement_events = self._achievements.reconcile()
+        self._achievement_rounds = []
 
     def _state(self):
         pending = None
@@ -91,6 +95,9 @@ class GameAPI:
         return {'state': {'active': self._session is not None, 'pending': pending,
                           'language':self._language,
                           'degenerate_mode': bool(self._session and self._session.balance_floor < 0),
+                          'achievement_count':self._achievements.count,
+                          'achievement_total':len(self._achievements.catalog),
+                          'achievement_events':self._achievement_events,
                           'balance': str(self._session.balance-(pending['total_bet'] if pending else 0)) if self._session else '10000',
                           'completed_rounds':self._last['sequence'] if self._last else 0,
                           'recent_rounds':self._recent,
@@ -127,6 +134,7 @@ class GameAPI:
         self._session = Session(self._directory, model_version=self._model.version)
         self._last, self._requests = None, {}
         self._recent = []
+        self._achievement_rounds = []
         return self._state()
 
     @bridge
@@ -134,7 +142,13 @@ class GameAPI:
         if not self._session or self._pending:
             raise ValueError('Please finish the current round before enabling this mode')
         self._session.enable_degenerate()
+        archive=read_session(self._session.path)
+        self._achievement_events.extend(self._achievements.unlock({'degenerate'},archive['session']['degenerate_activated_at'],self._session.path.name))
         return self._state()
+
+    @bridge
+    def get_achievements(self):
+        return {'achievements':self._achievements.public()}
 
     @bridge
     def start_round(self, request_id, payload, skipped=False):
@@ -163,7 +177,8 @@ class GameAPI:
                          'bonus': bonus, 'assignments': assignments, 'phase':'wheel', 'choice':None,
                          'sector': 2*self._numbers.index(wheel.number) if wheel.number else self._choices.randrange(19)*2+1,
                          'number_order':self._numbers,
-                         'fallback_choice': self._choices.randrange(len(bonus.options)) if bonus else None}
+                         'fallback_choice': self._choices.randrange(len(bonus.options)) if bonus else None,
+                         'choice_method':'automatic'}
         return self._state()
 
     @bridge
@@ -195,10 +210,13 @@ class GameAPI:
                                 +(p['bets'].x_chaser if i+1 in covered['x'] else 0))
             for i,units in enumerate(p['bets'].numbers)]
         result.details['automatic_choice_on_close'] = automatic
+        result.details['choice_method'] = p['choice_method']
+        result.details['degenerate_mode'] = self._session.balance_floor < 0
         if not self._last:
             result.details['model_configuration'] = self._model.configuration()
         record = self._session.record_round(p['id'], p['bets'], result, skipped=p['skipped'])
         self._requests[p['id']]['choice'] = choice
+        self._requests[p['id']]['choice_method'] = p['choice_method']
         stake = record['effective_stake']
         display_multiplier = record['payout']//stake if stake else result.multiplier or result.details.get('observation_multiplier',0)
         self._recent.append(round_preview(record) | {'payout_base_units':record['payout_base_units'],
@@ -207,22 +225,27 @@ class GameAPI:
                             'final_summary':result.details.get('final_summary')})
         self._recent = self._recent[-10:]
         self._last, self._pending = record, None
+        self._achievement_rounds=(self._achievement_rounds+[record])[-10:]
+        self._achievement_events.extend(self._achievements.record(self._achievement_rounds,self._session.balance_floor < 0,self._session.path.name))
 
     @bridge
-    def choose(self, request_id, choice):
+    def choose(self, request_id, choice, method='manual'):
+        if method not in ('manual','random'):
+            raise ValueError('Invalid choice method')
         if not self._pending:
-            if request_id in self._requests and self._requests[request_id].get('choice') == choice:
+            if request_id in self._requests and self._requests[request_id].get('choice') == choice and self._requests[request_id].get('choice_method') == method:
                 return self._state()
             raise ValueError('此回合已完成或不存在。')
         if self._pending['id'] != request_id:
             raise ValueError('選擇不屬於目前回合。')
         p=self._pending
-        if p['phase']=='bonus' and p['choice']==choice:
+        if p['phase']=='bonus' and p['choice']==choice and p['choice_method']==method:
             return self._state()
         if p['phase']!='choice':
             raise ValueError('目前尚未開放選擇。')
         integer(choice,'Bonus 選擇',0,len(p['bonus'].options)-1)
         p['choice'],p['phase']=choice,'bonus'
+        p['choice_method']=method
         return self._state()
 
     @bridge

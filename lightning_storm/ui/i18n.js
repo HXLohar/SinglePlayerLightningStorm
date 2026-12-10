@@ -3,6 +3,16 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  achievements:['成就','成就','Achievements','Logros'],
+  achievementsHelp:['跨存档共享；除预言家外，跳过回合不能解锁。连续条件在单一存档内计算。','跨存檔共享；除預言家外，跳過回合不能解鎖。連續條件在單一存檔內計算。','Shared across saves. Skips cannot unlock achievements except Prophet. Streaks reset with each save.','Compartidos entre partidas. Los saltos no desbloquean logros salvo Profeta. Las rachas se reinician en cada partida.'],
+  achievementUnlocked:['成就解锁：{name}','成就解鎖：{name}','Achievement unlocked: {name}','Logro desbloqueado: {name}'],
+  locked:['未解锁','未解鎖','Locked','Bloqueado'],
+  unlocked:['已解锁','已解鎖','Unlocked','Desbloqueado'],
+  maxMultiplier:['最大赢得倍率','最大贏得倍率','Best winning multiplier','Mayor multiplicador ganado'],
+  maxWin:['最大赢奖金额','最大贏獎金額','Largest payout','Premio máximo'],
+  outcomeCounts:['击中次数（带 boost 次数）','擊中次數（帶 boost 次數）','Hits (boosted hits)','Aciertos (con boost)'],
+  returnDistribution:['回合支付分布','回合支付分佈','Round return distribution','Distribución del retorno por ronda'],
+  returnDistributionHelp:['按每回合总奖金 ÷ 总成本分组，不含跳过回合。','按每回合總獎金 ÷ 總成本分組，不含跳過回合。','Total payout divided by total round cost; skipped rounds excluded.','Premio total dividido entre coste total de la ronda; sin rondas saltadas.'],
   degenerate:['退化模式','退化模式','Degenerate mode','Modo degenerado'],
   degeneratePrompt:['激活本存档的退化模式？激活后可下注至余额 −30,000 PTS；新游戏恢复普通模式。','啟用本存檔的退化模式？啟用後可下注至餘額 −30,000 PTS；新遊戲恢復普通模式。','Enable degenerate mode for this save? Bets may reduce your balance to −30,000 PTS. New games start in normal mode.','¿Activar el modo degenerado en esta partida? Podrás apostar hasta un saldo de −30.000 PTS. Las partidas nuevas comienzan en modo normal.'],
   activate:['激活','啟用','Activate','Activar'],
@@ -129,7 +139,7 @@ const messages={
   youDidNotPlay:['您未参与','您未參與','You did not participate','No has participado'],
   presenting:['演出中…','演出中…','Sequence in progress…','Secuencia en curso…'],
   batteryWheel:['八格转盘：两格绿色、六格红色','八格轉盤：兩格綠色、六格紅色','Eight sectors: two green, six red','Ocho sectores: dos verdes y seis rojos'],
-  closeBonus:['关闭 Bonus · 空格','關閉 Bonus · 空白鍵','Close bonus · Space','Cerrar bonificación · Espacio'],
+  closeBonus:['关闭 Bonus','關閉 Bonus','Close bonus','Cerrar bonificación'],
   legacy:['旧版','舊版','Legacy','Anterior'],
   legacySpecial:['效果已包含在旧值中','效果已包含在舊值中','Effect included in legacy values','Efecto incluido en valores anteriores'],
   regular:['普通','普通','Regular','Normal'],

@@ -19,6 +19,8 @@ from .rtp import TARGETS, SOURCES, boost_probabilities, common_tilt, double_mass
 
 ROOT = Path(__file__).resolve().parents[1]
 STORM_FACTORS = (1, 2, 3, 5)
+FIREBALL_VALUES = (5,10,15,20,30,40,50,60,75,100,125,150,200,500)
+FIREBALL_500_PROBABILITY = .00001
 
 
 def tilt_weights(utilities, target, priors=None):
@@ -120,7 +122,7 @@ class ApproximateModel:
             self.targets[name] = fmean(fmean(o[1] for o in r['bonus']['o']) if name == 'StormBonus' else r['payout'] for r in sample)
         fingerprint = canonical({'sources': manifest['sources'], 'reference': self.reference,
                                  'physics': self.physics, 'split': metrics['split_utc'], 'rtp_targets':TARGETS})
-        self.version = 'approx-v8-fixed-storm-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
+        self.version = 'approx-v9-value-support-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
         self.split = metrics['split_utc']
         numbered = [r for r in self.training if r['outcome'] != 'Leaf']
         boosted = [r for r in numbered if r['boost']]
@@ -155,7 +157,13 @@ class ApproximateModel:
                 self.monsters.append(tuple((bonus[k]['multiplierType'],
                                             bonus[k]['multiplier']) for k in ('topReel', 'middleReel', 'bottomReel')))
         self.battery_weights = tilt_weights([battery_ev(b) for b in self.batteries], self.targets['BatteryCharger'])
-        self.monster_weights = tilt_weights([monster_mash(r).options[0] for r in self.monsters], self.targets['MonsterMash'])
+        # Keep observed reel-type relationships, with the newly requested value support.
+        self.monsters=[tuple((kind,max(1,min(50,value)) if kind=='Regular' else max(4,min(6,value))) for kind,value in reels) for reels in self.monsters]
+        empirical=len(self.monsters)
+        self.monsters.extend((('Regular',value),('Special',4),('Special',6)) for value in range(1,51))
+        self.monsters.extend((('Regular',1),('Special',factor),('Regular',1)) for factor in (4,5,6))
+        priors=[.99/empirical]*empirical+[.01/53]*53
+        self.monster_weights = tilt_weights([monster_mash(r).options[0] for r in self.monsters], self.targets['MonsterMash'],priors)
         self._prepare_storm()
         self._prepare_fireball()
         self._prepare_rtp()
@@ -205,10 +213,8 @@ class ApproximateModel:
         self.fireball_weights = [(1-self.physics_blend)/149+self.physics_blend*w for w in physical]
         self.fireball_double_probability = self.reference['fireball']['double_probability_prior']
         prior_counts = Counter(v for v in reference_pockets if v is not None)
-        for sample in samples:
-            if not any(sample/v >= 1 and (sample/v).is_integer() and int(sample/v) & (int(sample/v)-1) == 0 for v in prior_counts):
-                prior_counts[sample] = .25
-        self.fireball_values = tuple(sorted(prior_counts))
+        prior_counts = {value:prior_counts.get(value,.25) for value in FIREBALL_VALUES}
+        self.fireball_values = FIREBALL_VALUES
         prior = [prior_counts[v]/sum(prior_counts.values()) for v in self.fireball_values]
         self.fireball_moments = double_mass_moments(self.fireball_weights,self.fireball_double_probability,14)
         kernels = [value_distribution(v,self.fireball_moments) for v in self.fireball_values]
@@ -225,7 +231,9 @@ class ApproximateModel:
             total = sum(expected)
             probabilities = [v/total for v in expected]
         utilities = [sum(v*p for v, p in kernel.items()) for kernel in kernels]
-        self.fireball_value_weights = tilt_weights(utilities, self.targets['Fireball'], probabilities)
+        rare=FIREBALL_500_PROBABILITY
+        rest=tilt_weights(utilities[:-1],(self.targets['Fireball']-rare*utilities[-1])/(1-rare),probabilities[:-1])
+        self.fireball_value_weights = [(1-rare)*weight for weight in rest]+[rare]
         self.fireball_analytic_ev = sum(w*u for w, u in zip(self.fireball_value_weights, utilities))
         self.fireball_fitted_distribution = defaultdict(float)
         for weight, kernel in zip(self.fireball_value_weights, kernels):
@@ -315,7 +323,7 @@ class ApproximateModel:
         if name == 'MonsterMash':
             index = self._pick(range(len(self.monsters)), self.monster_weights)
             return self._tag(monster_mash(self.monsters[index], boost=boost),
-                             approximation='joint empirical reels; Special multiplies Regular sum per user rule, EV recalibrated')
+                             approximation='requested Regular 1..50 and gold 4/5/6; empirical type structures plus support completion, EV recalibrated')
         if name == 'StormBonus':
             index = self._pick(range(len(self.storm_profiles)), self.storm_weights)
             board, solutions = self.storm_boards[index]
@@ -387,6 +395,8 @@ class ApproximateModel:
                 'storm': {'regular_top':400,'regulars':(400,30,50,200,15,20,100,10),'factors':STORM_FACTORS,
                           'conditional_factor_probabilities':self.storm_factor_probabilities,
                           'policy':'at most one Global per strike; categorical 1/2/3/5 fitted to unboosted training counts; fixed user-specified Regular board; subsets match joint empirical sums'},
+                'monster': {'regular_range':(1,50),'gold_values':(4,5,6),
+                            'policy':'observed reel-type structures recoded to requested support; 1% prior on support-completion templates; minimum-KL training EV calibration'},
                 'hotspot_two_peak_probability': self.reference['hotspot']['two_peak_probability'],
                 'fireball': {'reference_single_board_uniform_ev': self.fireball_reference_uniform_ev,
                              'variable_board_calibrated_ev': self.fireball_analytic_ev, 'physics_blend': self.physics_blend,
@@ -394,6 +404,7 @@ class ApproximateModel:
                              'double_probability_prior': self.fireball_double_probability,
                              'expected_double_count': self.fireball_expected_doubles,
                              'regular_values': self.fireball_values, 'regular_value_weights': self.fireball_value_weights,
+                             'initial_500_probability_per_regular':FIREBALL_500_PROBABILITY,
                              'trials': self.physics['trials'], 'landing_weights': self.fireball_weights},
                 'limitations': ['Hot Spot EV is template-derived, not measured from complete historical boards',
                                 'Storm board follows user specification; subset decompositions are constructed; one-Global support is observed, not a proof about all official rounds',
