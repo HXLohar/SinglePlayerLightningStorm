@@ -3,6 +3,10 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  degenerate:['退化模式','退化模式','Degenerate mode','Modo degenerado'],
+  degeneratePrompt:['激活本存档的退化模式？激活后可下注至余额 −30,000 PTS；新游戏恢复普通模式。','啟用本存檔的退化模式？啟用後可下注至餘額 −30,000 PTS；新遊戲恢復普通模式。','Enable degenerate mode for this save? Bets may reduce your balance to −30,000 PTS. New games start in normal mode.','¿Activar el modo degenerado en esta partida? Podrás apostar hasta un saldo de −30.000 PTS. Las partidas nuevas comienzan en modo normal.'],
+  activate:['激活','啟用','Activate','Activar'],
+  cancel:['取消','取消','Cancel','Cancelar'],
   randomPick:['机选','機選','Random pick','Elección aleatoria'],
   noHistory:['尚未进行回合','尚未進行回合','No rounds played yet','Aún no se han jugado rondas'],
   appTitle:['Lightning Storm · 单机实验室','Lightning Storm · 單機實驗室','Lightning Storm · Local Lab','Lightning Storm · Laboratorio local'],
@@ -157,7 +161,7 @@ const messages={
   opening:['开局','開局','Start','Inicio'],
   roundNumber:['第 {number} 回合','第 {number} 回合','Round {number}','Ronda {number}'],
   failed:['操作未完成，请重试。','操作未完成，請重試。','Could not complete the action. Please try again.','No se pudo completar la acción. Inténtalo de nuevo.'],
-  insufficient:['下注必须大于零，且不能超过余额。','下注必須大於零，且不能超過餘額。','The wager must be positive and within your balance.','La apuesta debe ser positiva y no superar tu saldo.'],
+  insufficient:['下注必须大于零，且不能超过可用余额或退化模式的负债下限。','下注必須大於零，且不能超過可用餘額或退化模式的負債下限。','The wager must be positive and within your balance or degenerate mode credit limit.','La apuesta debe ser positiva y respetar el saldo o el límite de crédito del modo degenerado.'],
   finishFirst:['请先完成当前回合。','請先完成目前回合。','Finish the current round first.','Termina primero la ronda actual.'],
   startFirst:['请先开始新游戏。','請先開始新遊戲。','Start a new game first.','Inicia primero una nueva partida.'],
   skipLimit:['已达到跳过上限。','已達到跳過上限。','Skip limit reached.','Se alcanzó el límite de saltos.'],
@@ -171,4 +175,4 @@ const messages={
 };
 function t(key,values={}){const row=messages[key];if(!row)throw Error('Missing translation: '+key);return row[languages.indexOf(language)].replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));}
 function translateStatic(){document.documentElement.lang=language;document.title=t('appTitle');document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));document.querySelectorAll('[data-i18n-aria]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.i18nAria)));}
-function errorMessage(message){if(message.includes('總下注不能超過餘額'))return t('insufficient');if(message.includes('請先完成'))return t('finishFirst');if(message.includes('請先開始'))return t('startFirst');if(message.includes('跳過上限'))return t('skipLimit');console.warn(message);return t('failed');}
+function errorMessage(message){if((message.includes('總下注不能超過餘額')||message.includes('balance limit')))return t('insufficient');if((message.includes('請先完成')||message.includes('finish the current round')))return t('finishFirst');if(message.includes('請先開始'))return t('startFirst');if(message.includes('跳過上限'))return t('skipLimit');console.warn(message);return t('failed');}

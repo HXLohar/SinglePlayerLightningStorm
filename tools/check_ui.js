@@ -39,4 +39,13 @@ for(const y of [35,40,100,190,195]){
   assert.equal(labels[0].center,y);checks++;
   labels.forEach((p,i)=>labels.slice(i+1).forEach(q=>{assert.ok(Math.abs(p.center-q.center)>=36);checks++;}));
 }
-console.log(`${checks} localization, keyboard and chart checks passed.`);
+const tied=axisContext.place(['actual','best','mean','worst'].map(key=>({key,y:100,value:'7000.00'})));
+assert.equal(tied[0].center,100);assert.deepEqual([...tied].sort((a,b)=>a.center-b.center).map(p=>p.key),['best','mean','actual','worst']);checks+=2;
+for(const a of [35,100,195])for(const b of [35,100,195])for(const c of [35,100,195])for(const d of [35,100,195]){
+  const labels=axisContext.place(['actual','best','mean','worst'].map((key,i)=>({key,y:[a,b,c,d][i]})));
+  assert.equal(labels[0].center,a);assert.ok(labels.every((p,i)=>labels.slice(i+1).every(q=>Math.abs(p.center-q.center)>=36)));checks++;
+}
+const presentationSource=fs.readFileSync(path.join(root,'presentations.js'),'utf8');
+const stripContext=vm.createContext({});vm.runInContext(presentationSource.split('\n').find(line=>line.startsWith('function monsterStrip('))+'\nthis.strip=monsterStrip;',stripContext);
+for(const reels of [[['Regular',12],['Special',2],['Regular',4]],[['Regular',3],['Regular',20],['Global',5]]])for(let i=0;i<3;i++){const strip=stripContext.strip(reels,i);assert.equal(JSON.stringify(strip.items[strip.landing]),JSON.stringify(reels[i]));assert.equal(strip.items.slice(strip.landing-1,strip.landing+2).length,3);checks++;}
+console.log(`${checks} localization, keyboard, reels and chart checks passed.`);

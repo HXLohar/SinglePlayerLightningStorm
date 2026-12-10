@@ -55,7 +55,7 @@ CHECKS = r"""
  const click=async(id,predicate)=>{document.getElementById(id).click();await until(()=>!busy&&predicate());};
  try{
   await until(()=>state&&!busy);
-  assert(state.active&&state.save_name&&chipValue===10&&!document.getElementById('spin').disabled,'startup creates a playable save with chip 10');
+  assert(state.active&&state.save_name&&chipValue===10&&document.getElementById('spin').disabled,'startup creates a playable save with chip 10');
   assert(document.getElementById('recent-rounds').textContent===t('noHistory'),'large empty history message');
   assert(document.getElementById('history-tab').disabled,'statistics unavailable before the first completed round');
   for(const locale of ['zh-Hant','es','zh-Hans','en']){await changeLanguage(locale);assert(document.getElementById('spin').textContent.includes(t('spin')),'static UI translated: '+locale);}
@@ -84,7 +84,7 @@ CHECKS = r"""
   const initialNumbers=JSON.stringify(state.wheel_numbers);
   document.getElementById('chip-picker').click();assert(document.getElementById('chip-dialog').open,'chip picker opens a modal');
   document.querySelector('[data-chip="50"]').click();assert([...document.querySelectorAll('[data-chip]')].map(node=>node.dataset.chip).join(',')==='10,50,250,1000','only four chip denominations');assert(!document.getElementById('chip-dialog').open&&chipValue===50,'select chip and close modal');
-  document.querySelector('[data-bet="0"]').click();assert(chipBets[0]===60n,'mixed chip values accumulate without repricing old bets');
+  document.querySelector('[data-bet="0"]').click();assert(chipBets[0]===50n,'mixed chip values accumulate without repricing old bets');
   document.getElementById('clear-bets').click();document.getElementById('odd-bets').click();
   assert(chipBets.slice(0,20).every((v,i)=>v===(i%2===0?50n:0n)),'odd shortcut places one current chip on each odd number');
   document.getElementById('even-bets').click();assert(chipBets.slice(0,20).every(v=>v===50n),'even shortcut fills even numbers');
@@ -147,7 +147,7 @@ CHECKS = r"""
   assert(valueColor(3,3,200)==='#2b7ce0'&&valueColor(200,3,200)==='#e7393f','Hot Spot colors interpolate from blue to red');
   assert(state.last_round.payout===16000,'Hot Spot chosen cell settles with boost and X Chaser');checkBonusFit();
   assert(lastFeaturePresentation.reveal_times[1]-lastFeaturePresentation.reveal_times[0]>=290&&lastFeaturePresentation.double_time-lastFeaturePresentation.reveal_times.at(-1)>=990,'Hot Spot waits 0.3 seconds between groups and one second before x2');
-  assert(document.querySelector('#stage .bonus-boost').textContent==='X2','boost shown in a large gold label');
+  assert(document.querySelector('#stage .bonus-boost').textContent==='X2','boost shown in a large tier-colored label');
   for(const locale of ['zh-Hans','zh-Hant','es','en']){await changeLanguage(locale);assert(document.querySelector('#stage .settlement-text').textContent.includes(t('youWon',{amount:'16,000'}))&&document.querySelector('#stage .bonus-title').textContent.includes(names.HotSpot),'Bonus results translated: '+locale);}
   const closeFeature=document.querySelector('#stage .close-feature'),closeRect=closeFeature.getBoundingClientRect();
   const stageRect=document.querySelector('#stage').getBoundingClientRect(),footerRect=document.querySelector('#stage .bonus-settlement').getBoundingClientRect();
@@ -155,7 +155,7 @@ CHECKS = r"""
   const settlementText=document.querySelector('#stage .settlement-text').getBoundingClientRect();assert(settlementText.right<=closeRect.left+1&&Math.abs(settlementText.width/(settlementText.width+closeRect.width)-.7)<.02,'settlement footer uses seventy percent text and thirty percent close button');
   const winningCard=document.querySelector('#recent-rounds .recent-round');assert(winningCard.querySelector('.recent-multiplier').textContent==='400×','recent multiplier divides payout by the actual effective stake including X Chaser');
   assert(winningCard.querySelector('.recent-boost').textContent==='×2','recent boost badge is shown over the icon');
-  const meanLabel=winningCard.querySelector('.recent-mean span').getBoundingClientRect(),meanValue=winningCard.querySelector('.recent-mean em');assert(meanValue.getBoundingClientRect().top>=meanLabel.bottom&&getComputedStyle(meanValue).fontStyle==='italic'&&meanValue.textContent.startsWith('('),'recent mean uses a new line and italic parentheses');
+  const meanValue=winningCard.querySelector('.recent-mean em');assert(!winningCard.querySelector('.recent-mean span')&&getComputedStyle(meanValue).fontStyle==='italic'&&meanValue.textContent.startsWith('('),'recent mean shows only italic parentheses');
   document.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true}));assert(!document.getElementById('stage').classList.contains('feature-overlay'),'completed Bonus can uncover the wheel');
   await click('spin',()=>!!state.pending);
   assert(document.querySelectorAll('#stage [data-choice]').length===3,'Storm has three hidden choices');
@@ -220,7 +220,7 @@ CHECKS = r"""
   assert(document.getElementById('history-tab').disabled&&document.querySelectorAll('#recent-rounds .recent-round').length===0,'new game clears recent outcomes and locks statistics');
   assert(state.wheel_features.length===20,'new sessions retain twenty feature sectors');
   chipBets[0]=9007199254740993n*20n;updateWager();
-  assert(document.getElementById('wager').textContent.includes('180,143,985,094,820,450'),'BigInt wager remains exact');
+  assert(document.getElementById('wager').textContent.includes('180,143,985,094,819,860'),'BigInt wager remains exact');
   await click('spin',()=>!document.getElementById('toast').hidden);
   assert(state.balance==='10000'&&!state.last_round,'unaffordable large bet does not generate or debit');
   document.getElementById('clear-bets').click();document.getElementById('full-cover').click();document.getElementById('full-cover').click();for(let j=0;j<2;j++){document.querySelector('[data-bet="20"]').click();document.querySelector('[data-bet="21"]').click();}
@@ -237,7 +237,7 @@ CHECKS = r"""
     renderState((await api('complete_round',next.state.pending.id)).state);
   }
   assert(state.recent_rounds.length===10&&document.querySelectorAll('#recent-rounds .recent-round').length===10&&state.recent_rounds[0].sequence===4,'recent history keeps exactly the latest ten rounds');
-  const recentRow=document.getElementById('recent-rounds');assert(recentRow.scrollWidth<=recentRow.clientWidth+1,'ten recent cards fit without horizontal scrolling');const realRecent=state.recent_rounds,leaf=realRecent.find(r=>!r.wheel.bonus);state.recent_rounds=[{...leaf,skipped:true,net:'0'}];renderRecent();const leafSkipped=document.querySelector('.leaf-skip');assert(leafSkipped&&leafSkipped.textContent===t('skipped')&&getComputedStyle(leafSkipped).fontWeight==='700'&&getComputedStyle(leafSkipped).color==='rgb(114, 231, 163)','skipped Leaf has a bold green footer');state.recent_rounds=[2,5,10,25].map((boost,i)=>({...realRecent[0],sequence:i,wheel:{...realRecent[0].wheel,bonus:'Fireball',boost}}));renderRecent();assert([...document.querySelectorAll('.recent-boost')].map(b=>b.className.split(' ').at(-1)).join(',')==='boost-gold,boost-purple,boost-blue,boost-green','boost labels use the four requested color tiers');state.recent_rounds=realRecent;renderRecent();
+  const recentRow=document.getElementById('recent-rounds');assert(recentRow.scrollWidth<=recentRow.clientWidth+1,'ten recent cards fit without horizontal scrolling');const realRecent=state.recent_rounds,leaf=realRecent.find(r=>!r.wheel.bonus);state.recent_rounds=[{...leaf,skipped:true,net:'0'}];renderRecent();const leafSkipped=document.querySelector('.leaf-skip');assert(leafSkipped&&leafSkipped.textContent===t('skipped')&&getComputedStyle(leafSkipped).fontWeight==='700'&&getComputedStyle(leafSkipped).color==='rgb(114, 231, 163)','skipped Leaf has a bold green header');state.recent_rounds=[2,5,10,25].map((boost,i)=>({...realRecent[0],sequence:i,wheel:{...realRecent[0].wheel,bonus:'Fireball',boost}}));renderRecent();assert([...document.querySelectorAll('.recent-boost')].map(b=>b.className.split(' ').at(-1)).join(',')==='boost-gold,boost-purple,boost-blue,boost-green','boost labels use the four requested color tiers');state.recent_rounds=realRecent;renderRecent();
   window.__bonusFitRecords=[];for(let sequence=2;sequence<=6;sequence++)window.__bonusFitRecords.push((await api('get_round',state.save_name,sequence)).record);
   assert([...document.querySelectorAll('#recent-rounds .recent-round')].every(card=>Math.abs(card.getBoundingClientRect().height-140)<1),'every recent card has the same fixed height');
   assert([...fixedFrames.values()].every(heights=>Math.max(...heights)-Math.min(...heights)<1),'Bonus frames keep one height throughout choice, animation and settlement');

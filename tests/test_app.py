@@ -69,6 +69,32 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.api.choose('one',0)['state']['balance'],settled['balance'])
         self.assertFalse(self.api.choose('one',1)['ok'])
 
+    def test_credit_mode_reservation_limit_reset_and_pending_guard(self):
+        self.model.bonus=None
+        wager=asdict(Bets.from_numbers({1:4000},base_bet=10))
+        self.assertFalse(self.api.start_round('normal',wager)['ok'])
+        self.assertEqual(self.model.draws,0)
+        self.assertTrue(self.api.enable_degenerate()['state']['degenerate_mode'])
+        state=self.api.start_round('credit',wager)['state']
+        self.assertEqual(state['balance'],'-30000')
+        self.assertFalse(self.api.enable_degenerate()['ok'])
+        state=self.settle('credit')['state']
+        self.assertEqual(state['balance'],'-30000')
+        self.assertFalse(self.api.start_round('too-far',asdict(Bets.from_numbers({1:1},base_bet=10)))['ok'])
+        self.assertEqual(self.model.draws,1)
+        self.assertTrue(self.api.start_round('skip-debt',wager,True)['ok'])
+        self.assertEqual(self.settle('skip-debt')['state']['balance'],'-30000')
+        self.assertFalse(self.api.new_game()['state']['degenerate_mode'])
+
+    def test_storm_prechoice_board_contains_no_strike_answers(self):
+        self.model.bonus=lightning_storm([400,30,50,200,15,20,100,10],[2,3,5],
+                                        [([1],0),([2],1),([3],2)],boost=2)
+        pending=self.api.start_round('storm-board',self.bets)['state']['pending']
+        self.assertEqual(tuple(pending['board']['regulars']),(400,30,50,200,15,20,100,10))
+        self.assertEqual(tuple(pending['board']['globals']),(2,3,5))
+        self.assertNotIn('options',str(pending))
+        self.assertNotIn('events',pending['board'])
+
     def test_leaf_waits_for_completion_and_retries_are_safe(self):
         self.model.bonus=None
         self.api.start_round('leaf',self.bets)

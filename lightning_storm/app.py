@@ -82,12 +82,15 @@ class GameAPI:
                        'choice_count': len(p['bonus'].options) if p['bonus'] else 0,
                        'total_bet':0 if p['skipped'] else p['bets'].cost,
                        'effective_stake':0 if p['skipped'] else p['bets'].effective_stake(p['wheel'])}
+            if p['wheel'].bonus == 'StormBonus':
+                pending['board'] = {key:p['bonus'].metadata[key] for key in ('regulars','globals')}
             if p['phase'] == 'bonus':
                 resolved = p['bonus'].resolved(p['wheel'],p['choice']) if p['bonus'] else ResolvedRound(p['wheel'])
                 pending['presentation'] = {'skipped':p['skipped'],'effective_stake':pending['effective_stake'],
                                            'payload':{'result':asdict(resolved),'bets':asdict(p['bets'])}}
         return {'state': {'active': self._session is not None, 'pending': pending,
                           'language':self._language,
+                          'degenerate_mode': bool(self._session and self._session.balance_floor < 0),
                           'balance': str(self._session.balance-(pending['total_bet'] if pending else 0)) if self._session else '10000',
                           'completed_rounds':self._last['sequence'] if self._last else 0,
                           'recent_rounds':self._recent,
@@ -127,6 +130,13 @@ class GameAPI:
         return self._state()
 
     @bridge
+    def enable_degenerate(self):
+        if not self._session or self._pending:
+            raise ValueError('Please finish the current round before enabling this mode')
+        self._session.enable_degenerate()
+        return self._state()
+
+    @bridge
     def start_round(self, request_id, payload, skipped=False):
         if not self._session:
             raise ValueError('請先開始新遊戲。')
@@ -143,8 +153,8 @@ class GameAPI:
         if skipped:
             if not self._session.can_skip():
                 raise ValueError('已達跳過上限：連續 5 回合或任意 20 回合內 10 次。')
-        elif bets.cost <= 0 or bets.cost > self._session.balance:
-            raise ValueError('請下注正數，且總下注不能超過餘額。')
+        elif bets.cost <= 0 or self._session.balance-bets.cost < self._session.balance_floor:
+            raise ValueError('Bet must be positive and remain within the balance limit')
         wheel, bonus, assignments = self._model.draw()
         self._features = tuple(getattr(self._model,'symbols',self._features))
         self._numbers = tuple(getattr(self._model,'number_order',range(1,21)))

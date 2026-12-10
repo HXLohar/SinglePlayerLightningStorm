@@ -112,7 +112,8 @@ SCHEMA = '''
 CREATE TABLE session (
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, closed_at TEXT,
     starting_balance TEXT NOT NULL, balance TEXT NOT NULL,
-    model_version TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('active','closed'))
+    model_version TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('active','closed')),
+    balance_floor TEXT NOT NULL DEFAULT '0', degenerate_activated_at TEXT
 );
 CREATE TABLE rounds (
     sequence INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE,
@@ -161,8 +162,21 @@ class Session:
         self._db.execute('PRAGMA synchronous=FULL')
         with self._db:
             self._db.executescript(SCHEMA)
-            self._db.execute('INSERT INTO session VALUES (?, ?, NULL, 10000, 10000, ?, ?)',
+            self._db.execute('INSERT INTO session (id,created_at,closed_at,starting_balance,balance,model_version,status) VALUES (?, ?, NULL, 10000, 10000, ?, ?)',
                              (session_id, now.isoformat(), model_version, 'active'))
+
+    @property
+    def balance_floor(self):
+        with self._lock:
+            self._require_open()
+            return int(self._db.execute('SELECT balance_floor FROM session').fetchone()[0])
+
+    def enable_degenerate(self):
+        with self._lock:
+            self._require_open()
+            with self._db:
+                self._db.execute("UPDATE session SET balance_floor='-30000',degenerate_activated_at=COALESCE(degenerate_activated_at,?)",
+                                 (datetime.now().astimezone().isoformat(),))
 
     @property
     def balance(self):
@@ -211,7 +225,7 @@ class Session:
                     raise ValueError('A participating player requires a resolved bonus choice')
                 payout = effective*(resolved.multiplier or 0)
             before = self.balance
-            if cost > before:
+            if not skipped and before-cost < self.balance_floor:
                 raise ValueError('Insufficient balance')
             after = before-cost+payout
             # No monetary cap: only the final bonus multiplier has a game-specific cap.
@@ -244,6 +258,7 @@ def read_session(path):
         if db.execute('PRAGMA user_version').fetchone()[0] != 1:
             raise ValueError('Unsupported save version')
         session = dict(db.execute('SELECT * FROM session').fetchone())
+        session['balance_floor'] = int(session.get('balance_floor', 0))
         for name in ('starting_balance', 'balance'):
             session[name] = int(session[name])
         records = [record_dict(row) for row in db.execute('SELECT * FROM rounds ORDER BY sequence')]

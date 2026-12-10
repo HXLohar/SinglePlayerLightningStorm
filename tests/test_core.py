@@ -1,5 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import math
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -28,6 +30,37 @@ class CoreTests(unittest.TestCase):
         for base in BASE_BETS:
             self.assertEqual(Bets.full(base).cost*10, base*305)
         self.assertEqual(Bets.full().cost, 610)
+
+    def test_degenerate_credit_floor_persists_and_skips_work_in_debt(self):
+        self.session.enable_degenerate()
+        wager=Bets.from_numbers({1:4000},base_bet=10)
+        record=self.session.record_round('credit-limit',wager,LEAF)
+        self.assertEqual((record['total_bet'],self.session.balance),(40000,-30000))
+        self.assertEqual(self.session.record_round('credit-limit',wager,LEAF),record)
+        with self.assertRaises(ValueError):
+            self.session.record_round('over-limit',Bets.from_numbers({1:1},base_bet=10),LEAF)
+        self.skip('skip-in-debt')
+        self.assertEqual(self.session.balance,-30000)
+        archive=read_session(self.session.path)
+        self.assertEqual(archive['session']['balance_floor'],-30000)
+        self.assertTrue(archive['session']['degenerate_activated_at'])
+
+    def test_degenerate_debt_can_be_repaid_by_a_win(self):
+        self.session.enable_degenerate()
+        self.session.record_round('loss',Bets.from_numbers({1:1001},base_bet=10),LEAF)
+        win=ResolvedRound(WheelResult(1,'Fireball'),30)
+        self.session.record_round('win',Bets.from_numbers({1:1},base_bet=10),win)
+        self.assertEqual(self.session.balance,280)
+
+    def test_archives_before_credit_mode_remain_readable(self):
+        self.paid('legacy-round')
+        self.session.close()
+        with closing(sqlite3.connect(self.session.path)) as db:
+            db.execute('ALTER TABLE session DROP COLUMN balance_floor')
+            db.execute('ALTER TABLE session DROP COLUMN degenerate_activated_at')
+        archive=read_session(self.session.path)
+        self.assertEqual(archive['session']['balance_floor'],0)
+        self.assertEqual(archive['session']['balance'],9980)
         self.assertEqual(Bets.from_numbers({5: 5, 7: 6}).cost, 220)
 
     def test_invalid_bets_and_leaf_bets_are_rejected(self):

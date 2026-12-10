@@ -50,3 +50,16 @@ header{position:sticky;top:0;z-index:50;background:#101923f5;backdrop-filter:blu
 #balance-chart [data-chart-label] text{font-size:10px;font-weight:600}
 
 .arena-top .recent-rounds{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));align-items:start}.no-history{grid-column:1/-1;align-self:center}.arena-top .recent-picture{width:min(44px,100%)}.arena-top .recent-boost{right:-3px}
+
+/* Override the older, more-specific flex row and chip button rules. */
+.arena .arena-top #recent-rounds{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;overflow:hidden;align-items:start}
+.bet-tools #chip-picker{display:flex;align-items:center;justify-content:center;flex:0 0 76px;width:76px;height:76px;min-width:76px;padding:0;border:0;border-radius:50%;background:transparent;line-height:0;overflow:hidden}
+.bet-tools #chip-picker img{display:block;width:76px;height:76px;margin:0;object-fit:contain}
+#recent-rounds .recent-round b.leaf-skip{color:#72e7a3;font-weight:700}
+#balance-chart svg{height:320px}
+.feature-overlay .bonus-settlement .settlement-text{text-align:center;padding:0 12px}
+.feature-overlay .bonus-boost{border:1px solid;border-radius:7px;padding:4px 8px;font-size:clamp(26px,3vw,38px);line-height:1.1;text-shadow:none}
+.feature-overlay .intro-body{display:flex;flex-direction:column;align-items:stretch}.intro-body .bonus-header{flex:0 0 68px}.bonus-intro{flex:1;min-height:0;display:grid;place-items:center}.bonus-intro .feature-icon{width:min(260px,60%);height:auto;max-height:90%;object-fit:contain}
+.feature-overlay .random-choice{width:46px;height:46px;padding:4px;justify-content:center}
+.feature-overlay .battery-rack{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,520px);gap:12px 14px;margin:14px auto 10px;padding:10px 0}.feature-overlay .battery{min-width:0;padding:18px 8px}
+#bankroll-button{display:flex;align-items:baseline;justify-content:center;gap:6px;white-space:nowrap;min-width:155px}#bankroll-button>span{margin:0;font-size:11px}#bankroll-button.degenerate-active{border-color:#c687dc;background:#33203e}#degenerate-dialog{width:min(480px,90vw)}#degenerate-dialog p{line-height:1.7}.mode-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}
