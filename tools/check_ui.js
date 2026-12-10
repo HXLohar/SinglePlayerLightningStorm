@@ -22,4 +22,13 @@ for(const locale of context.localeList){context.selectLocale(locale);assert.ok(c
 const keySource=fs.readFileSync(path.join(root,'app.js'),'utf8').split('\n').find(line=>line.includes("document.addEventListener('keydown',")).trim();
 const keyHandler=vm.runInNewContext('('+keySource.slice("document.addEventListener('keydown',".length,-2)+')');
 for(const modifier of ['ctrlKey','altKey','metaKey','shiftKey','isComposing']){assert.doesNotThrow(()=>keyHandler({code:'Space',repeat:false,[modifier]:true}),modifier+' must not start a round');checks++;}
-console.log(`${checks} localization and keyboard safety checks passed.`);
+const appSource=fs.readFileSync(path.join(root,'app.js'),'utf8');
+const axisContext=vm.createContext({});
+vm.runInContext(appSource.split('\n').find(line=>line.startsWith('function cents('))+'\n'+appSource.slice(appSource.indexOf('function chartAxis('),appSource.indexOf('function renderChart('))+'\nthis.axis=chartAxis;',axisContext);
+const points=values=>values.map(value=>({balance:String(value)}));
+const actual=points([10000,20000]),mean=points([10000,15000]),best=points([10000,200000]);
+assert.equal(axisContext.axis([actual,mean]).top,2500000n);checks++;
+assert.equal(axisContext.axis([actual,mean,best]).top,25000000n);checks++;
+assert.equal(axisContext.axis([points([10000])]).top,1200000n);checks++;
+for(const rows of [[actual,mean],[actual,best],[points(['1000000000000000000000000000000'])]]){const axis=axisContext.axis(rows);assert.ok(axis.step%100000n===0n&&axis.ticks.every(value=>value%100000n===0n));assert.ok(axis.top>=1200000n);checks++;}
+console.log(`${checks} localization, keyboard and chart checks passed.`);

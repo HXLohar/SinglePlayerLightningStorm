@@ -96,7 +96,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(archive['rounds'][0]['balance_before'],10000)
         self.assertEqual(archive['rounds'][0]['total_bet'],610)
 
-    def test_recent_rounds_are_limited_to_twelve_and_reset_for_new_game(self):
+    def test_recent_rounds_are_limited_to_ten_and_reset_for_new_game(self):
         self.model.bonus=None
         bets=asdict(Bets.from_numbers({1:1}))
         for i in range(13):
@@ -104,11 +104,43 @@ class AppTests(unittest.TestCase):
             self.settle(str(i))
         state=self.api.get_state()['state']
         self.assertEqual(state['completed_rounds'],13)
-        self.assertEqual([r['sequence'] for r in state['recent_rounds']],list(range(2,14)))
+        self.assertEqual([r['sequence'] for r in state['recent_rounds']],list(range(4,14)))
         self.assertTrue(all(r['net']==-20 and r['payout_base_units']==0 for r in state['recent_rounds']))
         fresh=self.api.new_game()['state']
         self.assertEqual(fresh['completed_rounds'],0)
         self.assertEqual(fresh['recent_rounds'],[])
+
+    def test_recent_multiplier_uses_effective_stake_including_both_chasers(self):
+        self.model.bonus=lightning_storm([5,15,25,5,10,20,30,50],[2,3,5],[([0],1),([1],0),([1,2],2)],boost=2)
+        bets=asdict(Bets.from_numbers({1:2},storm_chaser=1,x_chaser=2))
+        self.api.start_round('effective',bets)
+        state=self.settle('effective',0)['state']
+        record=state['last_round'];recent=state['recent_rounds'][-1]
+        self.assertEqual((record['effective_stake'],record['payout']),(100,3000))
+        self.assertEqual(recent['display_multiplier'],30)
+        self.assertTrue(recent['participated'])
+
+    def test_skipped_observation_is_random_option_persisted_without_payout(self):
+        self.api.start_round('skip',self.bets,True)
+        state=self.settle('skip')['state']
+        record=state['last_round'];details=record['payload']['result']['details']
+        recent=state['recent_rounds'][-1]
+        self.assertEqual(recent['display_multiplier'],details['options'][details['observation_choice']])
+        self.assertEqual(details['observation_multiplier'],recent['display_multiplier'])
+        self.assertFalse(recent['participated'])
+        self.assertEqual((record['payout'],state['balance']),(0,'10000'))
+        self.assertEqual(self.api.get_state()['state']['recent_rounds'],state['recent_rounds'])
+        saved=read_session(self.api._session.path)['rounds'][0]['payload']['result']['details']
+        self.assertEqual(saved['observation_multiplier'],recent['display_multiplier'])
+
+    def test_uncovered_paid_round_is_not_participating_but_keeps_observed_option(self):
+        self.api.start_round('miss',asdict(Bets.from_numbers({2:1})))
+        state=self.settle('miss')['state']
+        recent=state['recent_rounds'][-1]
+        self.assertFalse(recent['participated'])
+        self.assertFalse(recent['skipped'])
+        self.assertIn(recent['display_multiplier'],self.model.bonus.options)
+        self.assertEqual(state['balance'],'9980')
 
     def test_language_preference_is_validated_and_survives_restart(self):
         from types import SimpleNamespace

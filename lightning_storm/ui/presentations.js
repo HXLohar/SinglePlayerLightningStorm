@@ -5,9 +5,8 @@ function valueColor(value,min,max){return blendColor('#2b7ce0','#e7393f',max===m
 function fadeWheel(assignments,labels,kind,duration){return new Promise(resolve=>{const start=performance.now();function frame(now){const t=Math.min(1,(now-start)/duration);renderWheel(assignments,null,labels,{[kind]:1-t});if(t<1)requestAnimationFrame(frame);else resolve();}requestAnimationFrame(frame);});}
 function reelMarkup(kind,value,boost=1){const regular=kind==='Regular',legacy=kind==='ResolvedSpecial';return `<strong class="${regular?'additive':'multiplicative'}">${regular?'＋'+value*boost:legacy?t('legacy'):'×'+value}</strong><small>${legacy?t('legacySpecial'):t(kind==='Regular'?'regular':kind==='Special'?'special':'global')}</small>`;}
 function monsterFormula(reels,boost,final){const regulars=reels.filter(([k])=>k==='Regular').map(([,v])=>v*boost),factors=reels.filter(([k])=>k==='Global'||k==='Special').map(([,v])=>v);return '('+regulars.join(' + ')+')'+factors.map(v=>' × '+v).join('')+' = '+final+'×';}
-function fitBonus(target=$('stage')){if(target!==$('stage')||!target.classList.contains('feature-overlay'))return;target.style.transform='translate(-50%,-50%)';const box=target.getBoundingClientRect(),scale=Math.min(1,(innerHeight-24)/Math.max(1,box.height),(innerWidth-24)/Math.max(1,box.width));target.style.transform=`translate(-50%,-50%) scale(${scale})`;target.dataset.fitScale=String(scale);}
 async function animateFeature(record){const target=$('stage'),name=record.payload.result.wheel.bonus,started=performance.now();renderBonus(record,target);target.dataset.phase='presenting';$('arena-heading').textContent=names[name||'Leaf'];$('round-tag').textContent=t('presenting');if(name)target.classList.add('feature-overlay');
-  target.querySelectorAll('.monster-formula').forEach(e=>e.remove());$('result').innerHTML=`<div class="empty"><span>${icons[name||'Leaf']}</span><p>${name?names[name]:names.Leaf}<br>${t('settleAfter')}</p></div>`;const receipt={name:name||'Leaf'};fitBonus(target);
+  target.querySelectorAll('.monster-formula').forEach(e=>e.remove());$('result').innerHTML=`<div class="empty"><span>${icons[name||'Leaf']}</span><p>${name?names[name]:names.Leaf}<br>${t('settleAfter')}</p></div>`;const receipt={name:name||'Leaf'};
   if(name==='HotSpot')await animateHotSpot(record,target,receipt);
   else if(name==='MonsterMash')await animateMonster(record,target,receipt);
   else if(name==='Fireball')await animateFireball(record,target,receipt);
@@ -18,7 +17,7 @@ async function animateFeature(record){const target=$('stage'),name=record.payloa
 }
 async function animateHotSpot(record,target,receipt){const d=record.payload.result.details,initial=d.events.find(e=>e.step==='wheel_boost').after,final=d.options,cells=[...target.querySelectorAll('.hot-board button')],ordered=[...new Set(initial)].sort((a,b)=>a-b),min=Math.min(...initial),max=Math.max(...initial);
   cells.forEach(cell=>{cell.textContent='?';cell.removeAttribute('title');cell.classList.remove('double','high');cell.style.background='#142230';cell.style.color='#6d8598';});target.querySelector('.pending-copy').textContent=t('revealing');receipt.revealed_values=[];receipt.reveal_times=[];
-  const started=performance.now();for(const value of ordered){cells.forEach((cell,i)=>{if(initial[i]===value){cell.textContent=value+'×';cell.style.background=valueColor(value,min,max);cell.style.color='#fff';}});receipt.revealed_values.push(value);receipt.reveal_times.push(performance.now()-started);await delay(300);}
+  await new Promise(requestAnimationFrame);const started=performance.now();for(const value of ordered){cells.forEach((cell,i)=>{if(initial[i]===value){cell.textContent=value+'×';cell.style.background=valueColor(value,min,max);cell.style.color='#fff';}});receipt.revealed_values.push(value);receipt.reveal_times.push(performance.now()-started);await delay(300);}
   // The last group stays visible for a full second before the doubled area appears.
   await delay(700);const doubled=new Set(d.metadata.doubled_cells),lo=Math.min(...final),hi=Math.max(...final);receipt.double_time=performance.now()-started;
   cells.forEach((cell,i)=>{cell.textContent=final[i]+'×';cell.style.background=valueColor(final[i],lo,hi);cell.style.color='#fff';cell.classList.toggle('double',doubled.has(i));});target.querySelector('.pending-copy').textContent=t('doublesRevealed');receipt.doubled_cells=[...doubled];
@@ -36,10 +35,10 @@ async function animateBattery(record,target,receipt){const d=record.payload.resu
     if(event.step==='global_double')event.after.forEach((value,i)=>batteries[i].querySelector('strong').textContent=d.metadata.batteries[i][0]==='Global'?'×2':value+'×');
   }
 }
-async function animateFireball(record,target,receipt){const d=record.payload.result.details,canvas=target.querySelector('canvas'),log=target.querySelector('.event-log');let values=d.events.find(e=>e.step==='wheel_boost').after;log.innerHTML='';receipt.preview_visits=0;receipt.landings=[];
-  for(const event of d.events){if(event.step==='replace_doubles_at_cap'){values=event.after;continue;}if(!['double','regular_landing'].includes(event.step))continue;const trail=[];
-    for(let i=0;i<10;i++){let position=(receipt.landings.length*43+i*17+11)%149;if(position===event.pocket)position=(position+1)%149;trail.push(position);drawFireball(canvas,d.metadata,[],values,position,trail);receipt.preview_visits++;log.textContent=t('passing',{number:i+1,value:values[position]===null?'×2':values[position]+'×'});await delay(200);}
-    receipt.landings.push(event.pocket);log.textContent=event.step==='double'?t('double'):event.final+'×';if(event.step==='double')values=event.after;drawFireball(canvas,d.metadata,[],values);await delay(event.step==='double'?300:200);
+async function animateFireball(record,target,receipt){const d=record.payload.result.details,canvas=target.querySelector('canvas');let values=d.events.find(e=>e.step==='wheel_boost').after;receipt.preview_visits=0;receipt.landings=[];receipt.landing_times=[];receipt.throw_starts=[];
+  for(const event of d.events){if(event.step==='replace_doubles_at_cap'){values=event.after;continue;}if(!['double','regular_landing'].includes(event.step))continue;receipt.throw_starts.push(performance.now());const trail=[];
+    for(let i=0;i<10;i++){let position=(receipt.landings.length*43+i*17+11)%149;if(position===event.pocket)position=(position+1)%149;trail.push(position);drawFireball(canvas,d.metadata,[],values,position,trail);receipt.preview_visits++;await delay(200);}
+    receipt.landings.push(event.pocket);receipt.landing_times.push(performance.now());if(event.step==='double')values=event.after;drawFireball(canvas,d.metadata,[],values);await delay(event.step==='double'?500:200);
   }
 }
 function stormFormula(event){const expression='('+event.regular_values.join(' + ')+') × '+event.global_factor;return (event.uncapped>event.cap?'min('+expression+', '+event.cap+')':expression)+' = '+event.final+'×';}

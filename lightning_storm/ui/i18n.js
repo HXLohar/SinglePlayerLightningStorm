@@ -15,7 +15,7 @@ const messages={
   modelNotice:['本地单机 · 近似数值模型','本地單機 · 近似數值模型','Local play · Approximate model','Juego local · Modelo aproximado'],
   modelDescription:['历史数据校准的近似模型，部分生成参数未公开。','歷史資料校準的近似模型，部分生成參數未公開。','An approximate model fitted to historical data; some parameters are unpublished.','Modelo aproximado ajustado a datos históricos; algunos parámetros no son públicos.'],
   startHint:['新游戏从 10,000 分开始','新遊戲從 10,000 分開始','New games start with 10,000 PTS','Cada partida empieza con 10.000 PTS'],
-  recent:['最近 12 回合','最近 12 回合','Last 12 rounds','Últimas 12 rondas'],
+  recent:['最近 10 回合','最近 10 回合','Last 10 rounds','Últimas 10 rondas'],
   noRounds:['尚无已完成回合','尚無已完成回合','No completed rounds yet','Aún no hay rondas completadas'],
   placeBets:['配置下注','配置下注','Place your bets','Haz tus apuestas'],
   freeChoice:['自由选号','自由選號','Free selection','Selección libre'],

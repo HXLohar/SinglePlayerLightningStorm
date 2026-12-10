@@ -171,6 +171,9 @@ class GameAPI:
         p = self._pending
         bonus = p['bonus']
         result = bonus.resolved(p['wheel'], choice) if bonus else ResolvedRound(p['wheel'])
+        if bonus and result.multiplier is None:
+            result.details['observation_choice'] = p['fallback_choice']
+            result.details['observation_multiplier'] = bonus.options[p['fallback_choice']]
         result.details['wheel_assignments'] = p['assignments']
         result.details['wheel_sector'] = p['sector']
         result.details['wheel_number_order'] = p['number_order']
@@ -186,9 +189,13 @@ class GameAPI:
             result.details['model_configuration'] = self._model.configuration()
         record = self._session.record_round(p['id'], p['bets'], result, skipped=p['skipped'])
         self._requests[p['id']]['choice'] = choice
+        stake = record['effective_stake']
+        display_multiplier = record['payout']//stake if stake else result.multiplier or result.details.get('observation_multiplier',0)
         self._recent.append(round_preview(record) | {'payout_base_units':record['payout_base_units'],
-                            'base_bet':p['bets'].base_bet, 'final_summary':result.details.get('final_summary')})
-        self._recent = self._recent[-12:]
+                            'base_bet':p['bets'].base_bet, 'effective_stake':stake,
+                            'participated':bool(stake and not p['skipped']), 'display_multiplier':display_multiplier,
+                            'final_summary':result.details.get('final_summary')})
+        self._recent = self._recent[-10:]
         self._last, self._pending = record, None
 
     @bridge
