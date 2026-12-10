@@ -294,7 +294,7 @@ def markdown(metrics):
         f"| Fireball 最後 Regular 的 value 已是最終值，不能再乘 boost | {audit.get('fireball_final_matches', 0)} / {audit.get('fireball_checked', 0)} |",
         f"| Battery 唯一綠色 Regular 的 finalValue | {audit.get('battery_green_matches', 0)} / {audit.get('battery_green_checked', 0)} |", '',
         f"Monster 有 {audit.get('monster_special_present', 0)} 回合帶 Special 類型；其已解碼 Regular 值能重現最終結果，但 Special 自身如何改變原始捲軸值仍未識別。以上是資料表示的核對，不是各中間事件的完整反推。", '',
-        '候選參數保存在 `data/model_candidates.json`：符號使用固定數量，實測 Bonus 次數只作診斷；每類 boost 的候選權重只取訓練日期的獲勝號碼觀測。整輪 boost 個數分布仍是 null，**approved_for_generation=false**，沒有把驗證日期拿來擬合或默認 boost 與符號獨立。']
+        '原始研究候選保存在 `data/model_candidates.json`：符號使用固定數量，實測 Bonus 次數只作診斷；每類 boost 的候選權重只取訓練日期的獲勝號碼觀測。整輪 boost 個數分布仍是 null，**approved_for_generation=false**，代表來源不足以直接識別完整模型。使用者後續允許自擬近似；獨立的生成模型與假設見 [MODEL_VALIDATION.md](MODEL_VALIDATION.md) 及 `data/approximate_model.json`，不把近似參數回填成已觀測事實。']
     lines += ['', '## Hot Spot 與 Storm 的可識別範圍', '',
         f"- Hot Spot：{hs['rounds_with_bonus']} 回合有 Bonus 摘要，{hs['grid_offset_present']} 回合有 grid offset，{hs['double_offset_present']} 回合有 double offset；沒有 108 格陣列。無法直接算全盤均值、重建母盤或確定 offset 對九格的映射。",
         f"- Storm：{storm['complete_three_offers']} 回合有三道起始與最終結果。可以估計三道的聯合結果，但沒有命中的 Regular 清單，不能由總和唯一還原組成。",
@@ -304,8 +304,8 @@ def markdown(metrics):
         '2. 符號採固定數量抽樣；獲勝格 boost 與 Bonus 外顯結果可提出經保留資料驗證的經驗分布。其餘未開出號碼的 boost 個數與倍率配置尚未取得。',
         '3. Hot Spot 母盤、Storm 命中聯合權重及未記錄中間事件仍不可識別。應先補來源／回放證據，或經使用者同意後採明確標記的近似。',
         '4. 5,600 級樣本符合 5k 起點；50k 免費歷史回填尚未證實。CasinoScores 少量測試約只提供 72 小時；TrackerSino 需 key，未購買或登入。',
-        '5. 公開規則的加乘順序可以做獨立規則引擎與固定案例；**未經審閱，不啟用自動隨機 Bonus 生成模型**。',
-        '6. Bonus 派彩暫以有效下注 × 最終倍率解讀，不另加一次本金；公開 PDF 未明文說明本金另退，需有下注前後餘額的結算樣本確認。此項在核心中明確固定並以測試記錄，避免混淆派彩與淨利。', '',
+        '5. 公開規則的加乘順序已有獨立規則引擎與固定案例。使用者後續提供影片／圖片並授權自擬近似演算法；生成結果明確標記 approximate，校準與保留日期驗證另列於模型報告。',
+        '6. 使用者已確認 Bonus 派彩為有效下注 × 最終倍率，不另退本金；例如功能注額 100 分、30×，只派 3,000 分。核心與測試採此結算。', '',
         '## 重現與來源', '',
         '- 分析：`py -3.13 tools/research.py`（不連網，使用已凍結快照）。',
         '- 更新快照：`powershell -File tools/fetch_data.ps1 -Refresh`；會改變研究輸入，需重新分析及審閱。',

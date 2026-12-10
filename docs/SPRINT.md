@@ -17,13 +17,16 @@ Commit：`c41f945`。
 - 每次遊玩建立新 SQLite 存檔，初始 10,000；舊檔唯讀，完成回合可重算餘額。
 - 並行呼叫序列化；測試包含超過 SQLite 64 位元整數的派彩，金額仍精確保存。
 
-## 階段 3 已完成可驗證規則，完整模型待審閱
+## 階段 3 已完成規則及可驗證的近似生成模型
 
 - 已有五種 Bonus 的完整確定性算式、事件流程、選擇和存檔整合。
-- `py -3.13 -m lightning_storm --demo` 可執行五種固定案例；這不是隨機遊戲。
+- `py -3.13 -m lightning_storm --demo` 執行五種固定案例；`--sample 20 --seed 42` 執行近似生成模型並建立新存檔。
 - Hot Spot 明確保存 108 格及九格雙倍區域；Storm 保存三道加乘分解；其他三種保存各步結果。
-- 未自行推定母盤、offset 映射、Storm 命中權重或 Monster `Special` 的原始解碼。
-- `approved_for_generation` 保持 `false`。使用者已要求先看研究報告再決定，完整隨機模型須等待這個選擇。
+- 使用者提供圖片／影片並授權自擬演算法；已加入每輪變動的 Fireball、整組 Battery 初始配置、Storm 多 Global 乘算與直向 Hot Spot 九格翻倍。
+- 使用者後續指定小樣本個人觀察與歷史衝突時以歷史為準，因此不限制 Battery Double 必在前五顆。
+- 研究候選的 `approved_for_generation=false` 保留為未識別官方參數的記錄；近似模型另存在 `data/approximate_model.json`，不修改歷史事實。
+- 報告：[MODEL_VALIDATION.md](MODEL_VALIDATION.md)。每類 10,000 局無 boost 模擬、50,000 整輪診斷；擬合與保留日期分開。Hot Spot 缺完整盤面，EV 只有模板估計。
+- Monster Special 使用已解碼值；物理、盤面及 boost 假設全部明列，尚不能聲稱官方 RTP 或完整數學模型已還原。
 
 ## 本次研究補充
 
@@ -32,4 +35,4 @@ Commit：`c41f945`。
 - 補上各 Bonus 無輪盤 boost 的條件派彩 EV、回合層級 bootstrap 區間及同路徑去 boost 的補充估計；Hot Spot 缺完整盤面，僅提供界限。
 - TrackerSino 公開頁不列價格。已整理方案歷史範圍、試用說明及需要索取的原始欄位，未購買或聯絡供應商。
 
-目前 34 項測試在 Windows 的 Python 3.13 及 3.14 均通過。階段 4–6 的 pywebview 畫面、統計頁和整合交付不在本次已實作範圍。
+目前 45 項測試在 Windows 的 Python 3.13 及 3.14 均通過。階段 4–6 的 pywebview 畫面、統計頁和整合交付不在本次已實作範圍。

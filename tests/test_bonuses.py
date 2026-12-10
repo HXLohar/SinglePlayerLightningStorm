@@ -7,22 +7,22 @@ import tempfile
 class BonusTests(unittest.TestCase):
     def test_hotspot_doubles_exactly_nine_cells_after_boost(self):
         board = [3]*108
-        board[13] = 100
-        area = [r*12+c for r in range(3) for c in range(3)]
+        board[10] = 100
+        area = [r*9+c for r in range(3) for c in range(3)]
         result = hot_spot(board, area, boost=5)
-        self.assertEqual(result.options[13], 1000)
+        self.assertEqual(result.options[10], 1000)
         self.assertEqual(result.options[50], 15)
         self.assertEqual(sum(a != b*5 for a, b in zip(result.options, board)), 9)
         self.assertEqual(result.summary['mean'], sum(result.options)/108)
         observed = result.resolved(WheelResult(1, 'HotSpot', 5))
         self.assertIsNone(observed.multiplier)
-        self.assertEqual(result.resolved(WheelResult(1, 'HotSpot', 5), 13).multiplier, 1000)
+        self.assertEqual(result.resolved(WheelResult(1, 'HotSpot', 5), 10).multiplier, 1000)
 
     def test_hotspot_rejects_invalid_or_scattered_cells_and_caps(self):
         for cells in [range(8), [0]*9, range(9)]:
             with self.assertRaises(ValueError):
                 hot_spot([3]*108, cells)
-        result = hot_spot([1000]*108, [r*12+c for r in range(3) for c in range(3)], boost=50)
+        result = hot_spot([1000]*108, [r*9+c for r in range(3) for c in range(3)], boost=50)
         self.assertEqual(set(result.options), {10000})
 
     def test_storm_matches_requested_addition_and_global_examples(self):
@@ -40,6 +40,13 @@ class BonusTests(unittest.TestCase):
         for strikes in [[([0, 0], None)]*3, [([8], None)]*3, [([0], 3)]*3]:
             with self.assertRaises(ValueError):
                 lightning_storm([10]*8, [2, 3, 5], strikes)
+
+    def test_multiple_storm_globals_multiply_once_each(self):
+        result = lightning_storm([100]*8, [2, 3, 5], [([0], [0, 1]), ([0], [0, 1, 2]), ([0, 1], [])])
+        self.assertEqual(result.options, (600, 3000, 200))
+        self.assertEqual(result.events[2]['global_factor'], 30)
+        with self.assertRaisesRegex(ValueError, 'twice'):
+            lightning_storm([100]*8, [2, 3, 5], [([0], [0, 0])]*3)
 
     def test_monster_addition_and_global_product(self):
         self.assertEqual(monster_mash([('Regular', 10), ('Regular', 10), ('Regular', 5)]).options, (25,))
@@ -98,7 +105,7 @@ class BonusTests(unittest.TestCase):
             spin_wheel([('Fireball', 2)]*20)
 
     def test_choice_validation_and_round_type_binding(self):
-        result = hot_spot([3]*108, [r*12+c for r in range(3) for c in range(3)])
+        result = hot_spot([3]*108, [r*9+c for r in range(3) for c in range(3)])
         with self.assertRaises(ValueError):
             result.resolved(WheelResult(1, 'StormBonus'), 0)
         for choice in [-1, 108, True]:
@@ -107,7 +114,7 @@ class BonusTests(unittest.TestCase):
 
     def test_full_board_events_and_choice_survive_session_archive(self):
         with tempfile.TemporaryDirectory() as directory:
-            result = hot_spot([3]*108, [r*12+c for r in range(3) for c in range(3)], boost=2)
+            result = hot_spot([3]*108, [r*9+c for r in range(3) for c in range(3)], boost=2)
             with Session(directory) as session:
                 path = session.path
                 record = session.record_round('hotspot', Bets.full(), result.resolved(WheelResult(5, 'HotSpot', 2), 0))

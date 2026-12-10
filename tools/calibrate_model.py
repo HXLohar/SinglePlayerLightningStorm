@@ -1,0 +1,130 @@
+"""Reproduce approximate-model configuration and untouched-date validation offline."""
+import argparse
+from collections import Counter
+import json
+from math import sqrt
+from statistics import fmean, stdev
+
+from lightning_storm.core import SYMBOL_COUNTS
+from lightning_storm.model import ApproximateModel, ROOT, cdf_distance
+from tools.research import mean_estimate
+
+
+def validate(*, samples=10000, wheel_rounds=50000, seed=20261210):
+    model = ApproximateModel(seed=seed)
+    results = {}
+    for name in SYMBOL_COUNTS:
+        if name == 'Leaf':
+            continue
+        generated, means, doubles, outliers = [], [], Counter(), []
+        for _ in range(samples):
+            result = model.bonus(name)
+            means.append(fmean(result.options))
+            generated.extend(result.options)
+            if name == 'Fireball':
+                doubles[result.metadata['double_count']] += 1
+                outliers.append(result.metadata['outlier_count'])
+        distribution = {v: n/len(generated) for v,n in Counter(generated).items()}
+        entry = {'simulation_rounds': samples, 'model_ev': fmean(means),
+                 'model_ev_mc95': [fmean(means)-1.96*stdev(means)/sqrt(samples),
+                                   fmean(means)+1.96*stdev(means)/sqrt(samples)],
+                 'training_ev_target': model.targets.get(name),
+                 'model_payout_distribution': distribution}
+        if name == 'HotSpot':
+            entry['validation'] = 'No complete historical board; final min/max cannot identify the uniform-choice EV'
+        else:
+            held = [r for r in model.validation if r['outcome'] == name and not r['boost']]
+            values = [o[1] for r in held for o in r['bonus']['o']] if name == 'StormBonus' else [r['payout'] for r in held]
+            round_means = [fmean(o[1] for o in r['bonus']['o']) for r in held] if name == 'StormBonus' else values
+            entry['holdout'] = mean_estimate(round_means)
+            entry['holdout_cdf_distance'] = cdf_distance(distribution, values)
+        if doubles:
+            entry['generated_double_counts'] = dict(sorted(doubles.items()))
+            entry['mean_high_value_pockets_ge_100'] = fmean(outliers)
+        results[name] = entry
+    counts, boost_counts, boost_values = Counter(), Counter(), Counter()
+    returns = {k: [] for k in ('numbers', 'storm_chaser', 'x_chaser', 'full_cover')}
+    for _ in range(wheel_rounds):
+        wheel, result, assignments = model.draw()
+        counts[wheel.bonus or 'Leaf'] += 1
+        boost_counts[sum(boost > 1 for _, boost in assignments)] += 1
+        if wheel.boost > 1:
+            boost_values[wheel.boost] += 1
+        # Preselected uniform choice expectation; never pick the highest revealed result.
+        value = fmean(result.options) if result else 0
+        storm, boosted = wheel.bonus == 'StormBonus', wheel.boost > 1
+        returns['numbers'].append(value/20)
+        returns['storm_chaser'].append(value*storm/2.7)
+        returns['x_chaser'].append(value*boosted/7.8)
+        returns['full_cover'].append(value*(1+storm+boosted)/30.5)
+    wheel_report = {'rounds': wheel_rounds, 'symbol_counts': counts, 'boost_count_counts': boost_counts,
+                    'winning_boost_value_counts': boost_values,
+                    'gross_return_per_wager': {k: {'mean': fmean(v), 'mc95': [fmean(v)-1.96*stdev(v)/sqrt(wheel_rounds),
+                                                                         fmean(v)+1.96*stdev(v)/sqrt(wheel_rounds)]}
+                                              for k,v in returns.items()}}
+    return {'seed': seed, 'configuration': model.configuration(), 'bonuses': results, 'wheel_simulation': wheel_report}
+
+
+def render(report):
+    config = report['configuration']
+    lines = ['# 近似生成模型與保留日期驗證', '',
+             f"模型：`{config['version']}`。使用者允許自擬演算法；這不是 Evolution 官方數學模型。",
+             f"僅使用 {config['training_before_utc']} 前的訓練資料擬合；之後的回合只用作下表驗證。", '',
+             '## 無輪盤 boost 的條件派彩 EV', '',
+             '每單位有效下注的派彩倍率；保留 Bonus 內部 Double／Global。Storm 與 Hot Spot 均為事前等機率選擇，未以最大值代替。', '',
+             '| Bonus | 訓練目標 | 模型模擬 EV | 保留回合數 | 保留 EV（回合 bootstrap 95%） | CDF 最大距離 |',
+             '| --- | ---: | ---: | ---: | --- | ---: |']
+    for name, entry in report['bonuses'].items():
+        held = entry.get('holdout')
+        target = f"{entry['training_ev_target']:.4f}" if entry['training_ev_target'] is not None else '無盤面，不可識別'
+        held_text = f"{held['ev']:.4f}（{held['bootstrap95'][0]:.4f}–{held['bootstrap95'][1]:.4f}）" if held else '不可識別'
+        distance = f"{entry['holdout_cdf_distance']:.4f}" if held else '—'
+        lines.append(f"| {name} | {target} | {entry['model_ev']:.4f} | {held['n'] if held else '—'} | {held_text} | {distance} |")
+    battery = config['battery']
+    fireball = config['fireball']
+    lines += ['', 'CDF 距離比較整個派彩分布，不是顯著性檢驗。Storm 三道在同一回合內相關，EV 信賴區間以回合重抽樣；小樣本及極端尾部仍有很大不確定性。', '',
+              '## Battery Charge：以樣本優先', '',
+              f"訓練資料有 {battery['training_configurations']} 組完整無 boost 初始配置，整組重抽，保留順序、低額值與大額值之間的關係；不把每顆獨立隨機。配置可重複，並非已識別所有可能盤面。",
+              f"唯一 Double 的位置次數（從 1 開始）：`{json.dumps(battery['global_positions_1_based'], sort_keys=True)}`。",
+              f"至少兩顆 2×–10×：{battery['multiple_low_2_to_10_count']} 組；前後五顆各至少一顆 30×–100×：{battery['high_30_to_100_in_each_half_count']} 組。這些是原始訓練頻數，生成時權重會為 EV 校準而略調。",
+              '使用者明確選擇樣本優先，因此未依少量個人觀察刪去不符合前半段限制的配置。紅／綠 3:1 是使用者提供的輪盤估計，並非由終止後截斷的事件頻率直接估計。整組配置以最小 KL 指數傾斜配合訓練 EV。', '',
+              '## Fireball：每輪重建盤面', '',
+              '影片只有一次落球、10× 結果，沒有 Double，不能據此推定每格真實落點率。16 排交錯 10／9 格扣除中央三個遮擋，留下 149 格；數值與 Double 位置每輪重新生成。',
+              f"影片單一盤面每格等機率的條件 EV 為 {fireball['reference_single_board_uniform_ev']:.4f}×，只作參照。該張盤面的 12 個 Double 轉為每格機率先驗 12/149，生成時 Double 個數會變動；這個先驗不是官方機率。",
+              '2-D 碰撞模擬只提供位置先驗：中央出射、邊界反彈、釘柱碰撞、阻力及低速落穴。出射角、尺寸、阻力、碰撞係數均未經多段影片校準。位置分布採 25% 物理先驗＋75% 均勻；此混合係數是假設，沒有用保留資料選擇。',
+              f"物理先驗用了 {fireball['trials']:,} 條軌跡。Regular 數值用訓練最終派彩分布做 EM 混合擬合（含 Double 與倍率上限），再以最小 KL 校準 EV 至 {fireball['variable_board_calibrated_ev']:.4f}×。保留數值尾部，但未保證每輪高額格數固定。",
+              '每次重投沿用同一盤面與位置先驗，Double 對所有 Regular 加倍；未識別位置、價值、Double 分配是否存在官方相關性。', '',
+              '## 其餘近似', '',
+              '- Hot Spot：12 列 × 9 欄，參考盤面做循環位移；一個 100× 為主，兩個的機率暫設 20%。隨機不跨界 3×3 區域翻倍。此 EV 是模板估計，缺歷史全盤驗證。',
+              '- Storm：重抽訓練三道起始總和，將總和構造成八格 Regular 的子集；×2／×3／×5 可同時亮起並乘算。Global 按總和條件概率生成；多亮組合的相關性及八格原盤無法由現有資料識別。',
+              '- Monster Mash：重抽三個已解碼捲軸。Special 對 Regular 的效果已包含在來源數值，只能重播已解碼結果，尚未還原原始變形動畫。',
+              '- 每輪 boost 數量 2–5 採最大熵分布，僅匹配獲勝格推估的平均數；不是觀測到的 K 頻數。倍率支持取已觀測 ×2–×50，按 Bonus 做少量池化；缺未開出格的完整倍率，相關性仍是假設。',
+              '- 結算依使用者確認：有效下注 × 最終倍率，不另退本金；沒有金額上限。', '',
+              '## 整輪模擬診斷', '',
+              '以下是模型毛回報／下注，不是官方 RTP；低頻大倍率造成誤差，未強制把這些結果調成官方 RTP。全包每輪成本 30.5× base bet。', '',
+              '| 下注 | 模型回報率 | Monte Carlo 95% 近似區間 |', '| --- | ---: | ---: |']
+    for key, values in report['wheel_simulation']['gross_return_per_wager'].items():
+        lines.append(f"| {key} | {values['mean']:.4%} | {values['mc95'][0]:.4%}–{values['mc95'][1]:.4%} |")
+    lines += ['', '若要提高官方接近程度，優先補完整 Fireball 多局盤面與落球、Hot Spot 全盤及每輪 20 格 boost；目前不能從 EV 相近推論分布已完全還原。', '',
+              '## 重現', '', '```powershell', 'py -3.13 -m tools.build_physics --trials 5000',
+              'py -3.13 -m tools.calibrate_model', 'py -3.13 -m lightning_storm --sample 20 --seed 42', '```', '',
+              '`data/approximate_model.json` 保存配置；`data/model_validation.json` 保存分布、樣本數及整輪診斷。原始資料來源與 SHA-256 見 `data/raw/manifest.json`，來源授權歸屬見 [RESEARCH.md](RESEARCH.md)。', '']
+    return '\n'.join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--samples', type=int, default=10000)
+    parser.add_argument('--wheel-rounds', type=int, default=50000)
+    args = parser.parse_args()
+    if min(args.samples, args.wheel_rounds) < 2:
+        parser.error('At least two samples/rounds are required')
+    report = validate(samples=args.samples, wheel_rounds=args.wheel_rounds)
+    for path, content in [('data/model_validation.json', report), ('data/approximate_model.json', report['configuration'])]:
+        (ROOT/path).write_text(json.dumps(content, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+    (ROOT/'docs/MODEL_VALIDATION.md').write_text(render(report), encoding='utf-8')
+    print(json.dumps({k: {'model_ev': v['model_ev'], 'holdout': v.get('holdout')} for k,v in report['bonuses'].items()}, indent=2))
+
+
+if __name__ == '__main__':
+    main()

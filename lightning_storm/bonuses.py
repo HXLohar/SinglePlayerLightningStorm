@@ -1,7 +1,7 @@
 """Public bonus arithmetic. Boards and event paths are explicit inputs, not guessed distributions.
 
 These functions can be tested before a generative model is approved. Indices are
-zero based; Hot Spot uses row-major indices on a 9-row, 12-column board.
+zero based; Hot Spot uses row-major indices on a 12-row, 9-column portrait board.
 """
 from __future__ import annotations
 
@@ -61,8 +61,8 @@ def hot_spot(board, doubled_cells, *, boost=1):
     if len(cells) != 9 or len(set(cells)) != 9:
         raise ValueError('Exactly nine distinct doubled cells are required')
     # An explicit block may cross a board boundary. Offset-to-block decoding belongs to the reviewed model.
-    blocks = ({((r+dr)%9)*12+(c+dc)%12 for dr in range(3) for dc in range(3)}
-              for r in range(9) for c in range(12))
+    blocks = ({((r+dr)%12)*9+(c+dc)%9 for dr in range(3) for dc in range(3)}
+              for r in range(12) for c in range(9))
     if not any(set(cells) == block for block in blocks):
         raise ValueError('Doubled cells must form a 3 by 3 block')
     boosted = tuple(min(v*boost, 10000) for v in board)
@@ -70,7 +70,7 @@ def hot_spot(board, doubled_cells, *, boost=1):
     return BonusResult('HotSpot', boost, final, (
         {'step': 'wheel_boost', 'factor': boost, 'before': board, 'after': boosted, 'cap': 10000},
         {'step': 'double_area', 'cells': cells, 'factor': 2, 'before': boosted, 'after': final, 'cap': 10000}),
-        {'rows': 9, 'columns': 12, 'base_board': board, 'doubled_cells': cells})
+        {'rows': 12, 'columns': 9, 'base_board': board, 'doubled_cells': cells})
 
 
 def lightning_storm(regulars, globals_, strikes, *, boost=1):
@@ -83,22 +83,31 @@ def lightning_storm(regulars, globals_, strikes, *, boost=1):
     boosted = tuple(v*boost for v in regulars)
     events = [{'step': 'wheel_boost', 'factor': boost, 'before': regulars, 'after': boosted}]
     finals = []
-    for index, (hits, global_index) in enumerate(strikes):
+    for index, (hits, global_indices) in enumerate(strikes):
         hits = tuple(hits)
         if not hits or len(set(hits)) != len(hits):
             raise ValueError('A strike needs distinct Regular hits')
         for hit in hits:
             integer(hit, 'Regular index', 0, 7)
-        if global_index is not None:
+        # Retain single-index callers while allowing multiple lit Global cells.
+        if global_indices is None:
+            global_indices = ()
+        elif type(global_indices) is int:
+            global_indices = (global_indices,)
+        else:
+            global_indices = tuple(global_indices)
+        if len(set(global_indices)) != len(global_indices):
+            raise ValueError('A Global cell cannot be hit twice in one strike')
+        for global_index in global_indices:
             integer(global_index, 'Global index', 0, 2)
-        factor = globals_[global_index] if global_index is not None else 1
+        factor = prod(globals_[i] for i in global_indices)
         total = sum(boosted[hit] for hit in hits)
         uncapped = total*factor
         final = min(uncapped, 20000)
         finals.append(final)
         events.append({'step': 'strike', 'index': index, 'regular_indices': hits,
                        'regular_values': tuple(boosted[hit] for hit in hits), 'sum': total,
-                       'global_index': global_index, 'global_factor': factor,
+                       'global_indices': global_indices, 'global_factor': factor,
                        'uncapped': uncapped, 'final': final, 'cap': 20000})
     return BonusResult('StormBonus', boost, tuple(finals), tuple(events),
                        {'regulars': regulars, 'globals': globals_})
@@ -110,7 +119,7 @@ def monster_mash(reels, *, boost=1):
         raise ValueError('Monster Mash requires three reels')
     boost = boost_value(boost)
     for kind, value in reels:
-        if kind not in ('Regular', 'Global'):
+        if kind not in ('Regular', 'Global', 'ResolvedSpecial'):
             raise ValueError('Only decoded Regular and Global reels are supported; Special needs source decoding')
         integer(value, 'reel multiplier', 1, 10000)
     regulars = [value for kind, value in reels if kind == 'Regular']
@@ -121,6 +130,8 @@ def monster_mash(reels, *, boost=1):
     uncapped = total*global_product
     final = min(uncapped, 10000)
     return BonusResult('MonsterMash', boost, (final,), (
+        {'step': 'decoded_reels', 'reels': reels,
+         'resolved_special': 'Special effects are already reflected in supplied Regular values'},
         {'step': 'regular_sum', 'values': regulars, 'sum': sum(regulars)},
         {'step': 'wheel_boost', 'factor': boost, 'regular_total': total},
         {'step': 'global_product', 'factor': global_product, 'uncapped': uncapped, 'final': final, 'cap': 10000}),
