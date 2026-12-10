@@ -65,9 +65,13 @@ class GameAPI:
         if self._pending:
             p = self._pending
             pending = {'id': p['id'], 'wheel': asdict(p['wheel']), 'assignments': p['assignments'],
-                       'sector': p['sector'],
-                       'choice_count': len(p['bonus'].options), 'total_bet': p['bets'].cost,
-                       'effective_stake': p['bets'].effective_stake(p['wheel'])}
+                       'sector': p['sector'], 'phase':p['phase'], 'skipped':p['skipped'],
+                       'choice_count': len(p['bonus'].options) if p['bonus'] else 0,
+                       'total_bet':0 if p['skipped'] else p['bets'].cost,
+                       'effective_stake':0 if p['skipped'] else p['bets'].effective_stake(p['wheel'])}
+            if p['phase'] == 'bonus':
+                resolved = p['bonus'].resolved(p['wheel'],p['choice']) if p['bonus'] else ResolvedRound(p['wheel'])
+                pending['presentation'] = {'skipped':p['skipped'],'payload':{'result':asdict(resolved),'bets':asdict(p['bets'])}}
         return {'state': {'active': self._session is not None, 'pending': pending,
                           'balance': str(self._session.balance) if self._session else '10000',
                           'save_name': self._session.path.name if self._session else None,
@@ -85,7 +89,7 @@ class GameAPI:
     @bridge
     def new_game(self):
         if self._pending:
-            raise ValueError('請先完成目前的 Bonus 選擇。')
+            raise ValueError('請先完成目前回合與 Bonus 過程。')
         if self._session:
             self._session.close()
         self._session = Session(self._directory, model_version=self._model.version)
@@ -105,22 +109,32 @@ class GameAPI:
                 raise ValueError('回合編號已使用。')
             return self._state()
         if self._pending:
-            raise ValueError('請先完成目前的 Bonus 選擇。')
+            raise ValueError('請先完成目前回合與 Bonus 過程。')
         if skipped:
             if not self._session.can_skip():
                 raise ValueError('已達跳過上限：連續 5 回合或任意 20 回合內 10 次。')
         elif bets.cost <= 0 or bets.cost > self._session.balance:
             raise ValueError('請下注正數，且總下注不能超過餘額。')
         wheel, bonus, assignments = self._model.draw()
+        self._features = tuple(getattr(self._model,'symbols',self._features))
         self._numbers = tuple(getattr(self._model,'number_order',range(1,21)))
         self._requests[request_id] = {'signature': signature}
         self._pending = {'id': request_id, 'bets': bets, 'skipped': skipped, 'wheel': wheel,
-                         'bonus': bonus, 'assignments': assignments,
+                         'bonus': bonus, 'assignments': assignments, 'phase':'wheel', 'choice':None,
                          'sector': 2*self._numbers.index(wheel.number) if wheel.number else self._choices.randrange(19)*2+1,
                          'number_order':self._numbers,
                          'fallback_choice': self._choices.randrange(len(bonus.options)) if bonus else None}
-        if not bonus or skipped or not bets.effective_stake(wheel) or len(bonus.options) == 1:
-            self._finish(None if not bonus or len(bonus.options) > 1 else 0)
+        return self._state()
+
+    @bridge
+    def reveal_wheel(self, request_id):
+        if not self._pending or self._pending['id'] != request_id:
+            raise ValueError('此回合已完成或不存在。')
+        p=self._pending
+        if p['phase'] == 'wheel':
+            participates=not p['skipped'] and p['bets'].effective_stake(p['wheel'])
+            p['phase']='choice' if p['bonus'] and len(p['bonus'].options)>1 and participates else 'bonus'
+            p['choice']=0 if p['bonus'] and len(p['bonus'].options)==1 else None
         return self._state()
 
     def _finish(self, choice, *, automatic=False):
@@ -152,7 +166,24 @@ class GameAPI:
             raise ValueError('此回合已完成或不存在。')
         if self._pending['id'] != request_id:
             raise ValueError('選擇不屬於目前回合。')
-        self._finish(choice)
+        p=self._pending
+        if p['phase']=='bonus' and p['choice']==choice:
+            return self._state()
+        if p['phase']!='choice':
+            raise ValueError('目前尚未開放選擇。')
+        integer(choice,'Bonus 選擇',0,len(p['bonus'].options)-1)
+        p['choice'],p['phase']=choice,'bonus'
+        return self._state()
+
+    @bridge
+    def complete_round(self, request_id):
+        if not self._pending:
+            if request_id in self._requests and 'choice' in self._requests[request_id]:
+                return self._state()
+            raise ValueError('此回合不存在。')
+        if self._pending['id']!=request_id or self._pending['phase']!='bonus':
+            raise ValueError('請先完成輪盤與 Bonus 選擇。')
+        self._finish(self._pending['choice'])
         return self._state()
 
     def _archive_path(self, name):
@@ -203,7 +234,9 @@ class GameAPI:
     def _close(self):
         with self._lock:
             if self._pending:
-                self._finish(self._pending['fallback_choice'], automatic=True)
+                p=self._pending
+                choice=p['choice'] if p['choice'] is not None else p['fallback_choice']
+                self._finish(choice, automatic=True)
             if self._session:
                 self._session.close()
                 self._session = None

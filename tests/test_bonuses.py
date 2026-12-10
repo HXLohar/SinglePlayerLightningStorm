@@ -53,8 +53,10 @@ class BonusTests(unittest.TestCase):
         result = monster_mash([('Regular', 10), ('Global', 6), ('Global', 5)], boost=4)
         self.assertEqual(result.options, (1200,))
         self.assertEqual(monster_mash([('Regular', 50), ('Global', 6), ('Global', 5)], boost=50).options, (10000,))
-        with self.assertRaisesRegex(ValueError, 'Special'):
-            monster_mash([('Special', 4), ('Regular', 8), ('Regular', 8)])
+        self.assertEqual(monster_mash([('Regular',12),('Special',2),('Regular',4)]).options,(32,))
+        self.assertEqual(monster_mash([('Special',2),('Regular',4),('Special',3)]).options,(24,))
+        with self.assertRaisesRegex(ValueError,'two Special'):
+            monster_mash([('Special',2)]*3)
 
     def test_battery_global_doubles_remaining_regulars_only(self):
         batteries = [('Global', 2)]+[('Regular', i) for i in range(1, 10)]

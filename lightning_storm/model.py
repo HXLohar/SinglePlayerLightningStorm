@@ -122,7 +122,7 @@ class ApproximateModel:
             self.targets[name] = fmean(fmean(o[1] for o in r['bonus']['o']) if name == 'StormBonus' else r['payout'] for r in sample)
         fingerprint = canonical({'sources': manifest['sources'], 'reference': self.reference,
                                  'physics': self.physics, 'split': metrics['split_utc'], 'rtp_targets':TARGETS})
-        self.version = 'approx-v5-rtp-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
+        self.version = 'approx-v6-special-torus-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
         self.split = metrics['split_utc']
         numbered = [r for r in self.training if r['outcome'] != 'Leaf']
         boosted = [r for r in numbered if r['boost']]
@@ -154,7 +154,7 @@ class ApproximateModel:
             if bonus.get('type') == 'BatteryCharger':
                 self.batteries.append(tuple((b['multiplier']['type'], b['multiplier']['initialValue']) for b in bonus['batteries']))
             elif bonus.get('type') == 'MonsterMash':
-                self.monsters.append(tuple(('ResolvedSpecial' if bonus[k]['multiplierType'] == 'Special' else bonus[k]['multiplierType'],
+                self.monsters.append(tuple((bonus[k]['multiplierType'],
                                             bonus[k]['multiplier']) for k in ('topReel', 'middleReel', 'bottomReel')))
         self.battery_weights = tilt_weights([battery_ev(b) for b in self.batteries], self.targets['BatteryCharger'])
         self.monster_weights = tilt_weights([monster_mash(r).options[0] for r in self.monsters], self.targets['MonsterMash'])
@@ -303,10 +303,10 @@ class ApproximateModel:
                 grid[4][4] = 50
             dr, dc = self.rng.randrange(12), self.rng.randrange(9)
             board = [grid[(r+dr)%12][(c+dc)%9] for r in range(12) for c in range(9)]
-            row, col = self.rng.randrange(10), self.rng.randrange(7)
-            area = [(row+r)*9+col+c for r in range(3) for c in range(3)]
+            row, col = self.rng.randrange(12), self.rng.randrange(9)
+            area = [((row+r)%12)*9+(col+c)%9 for r in range(3) for c in range(3)]
             return self._tag(hot_spot(board, area, boost=boost),
-                             approximation='reference template, uniform cyclic shift and uniform non-wrapping 3x3 area')
+                             approximation='reference template, uniform cyclic shift and wrapping 3x3 area on a torus')
         if name == 'BatteryCharger':
             index = self._pick(range(len(self.batteries)), self.battery_weights)
             batteries = self.batteries[index]
@@ -322,7 +322,7 @@ class ApproximateModel:
         if name == 'MonsterMash':
             index = self._pick(range(len(self.monsters)), self.monster_weights)
             return self._tag(monster_mash(self.monsters[index], boost=boost),
-                             approximation='joint decoded reels; source Special effects already reflected in Regular values')
+                             approximation='joint empirical reels; Special multiplies Regular sum per user rule, EV recalibrated')
         if name == 'StormBonus':
             index = self._pick(range(len(self.storm_profiles)), self.storm_weights)
             board, solutions = self.storm_boards[index]
@@ -330,6 +330,7 @@ class ApproximateModel:
             for value, choices in zip(self.storm_profiles[index], solutions):
                 active = tuple(i for i, probability in enumerate(self.storm_global_probabilities[value]) if self.rng.random() < probability)
                 strikes.append((self.rng.choice(choices), active))
+            self.rng.shuffle(strikes)
             return self._tag(lightning_storm(board, (2, 3, 5), strikes, boost=boost),
                              approximation='joint empirical sums, synthetic subset decomposition, conditional independent Global hits')
         if name == 'Fireball':
@@ -353,6 +354,7 @@ class ApproximateModel:
         raise ValueError('Unknown bonus')
 
     def draw(self):
+        self.symbols = symbol_layout(rng=self.rng)
         labels = list(range(1,21))
         self.rng.shuffle(labels)
         self.number_order = tuple(labels)
@@ -376,7 +378,7 @@ class ApproximateModel:
                 'payout_policy': 'effective stake times final multiplier; no separate return of stake, user confirmed',
                 'training_before_utc': self.split, 'symbol_counts': SYMBOL_COUNTS,
                 'bonus_caps':BONUS_CAPS,
-                'feature_layout': self.symbols, 'feature_layout_policy': 'physical features stay fixed; number labels are independently shuffled after bets lock each round',
+                'feature_layout': self.symbols, 'feature_layout_policy': 'feature positions and number labels are shuffled after bets lock each round',
                 'training_no_boost_ev_targets': self.targets,
                 'boost_count_distribution': dict(zip(map(str, self.boost_counts), self.boost_count_weights)),
                 'boost_count_policy': 'minimum-KL tilt of the empirical-mean maximum-entropy prior on 2..5; fitted to requested RTP, not observed K counts',
@@ -400,4 +402,4 @@ class ApproximateModel:
                                 'Storm subset decompositions and joint Global activation are constructed approximations',
                                 'boost count distribution and assignment correlations need full-wheel observations',
                                 'Fireball physics is a 2-D prior fitted from one observed geometry, not a recovered 3-D engine',
-                                'Monster Special is replayed in already-resolved form, not a full causal reconstruction']}
+                                'Monster Special uses user-confirmed multiplication; raw history semantics differ and weights are recalibrated']}

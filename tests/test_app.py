@@ -32,6 +32,13 @@ class AppTests(unittest.TestCase):
         self.api = GameAPI(self.temp.name, model=self.model, seed=42)
         self.api.new_game()
         self.bets = asdict(Bets.full())
+    def settle(self, request_id, choice=0):
+        response=self.api.reveal_wheel(request_id)
+        self.assertTrue(response["ok"],response)
+        if response["state"]["pending"]["phase"]=="choice":
+            self.assertTrue(self.api.choose(request_id,choice)["ok"])
+        return self.api.complete_round(request_id)
+
     def tearDown(self):
         self.api._close()
         self.temp.cleanup()
@@ -46,12 +53,55 @@ class AppTests(unittest.TestCase):
         self.api.start_round('one',self.bets)
         self.assertEqual(self.model.draws,1)
         self.assertFalse(self.api.choose('wrong',0)['ok'])
+        self.assertFalse(self.api.complete_round('one')['ok'])
+        self.assertFalse(self.api.choose('one',0)['ok'])
+        self.api.reveal_wheel('one')
         self.assertFalse(self.api.choose('one',108)['ok'])
-        settled = self.api.choose('one',0)['state']
+        presenting=self.api.choose('one',0)['state']
+        self.assertEqual(presenting['pending']['phase'],'bonus')
+        self.assertEqual(presenting['balance'],'10000')
+        self.assertIsNone(presenting['last_round'])
+        self.assertFalse(self.api.start_round('early',self.bets)['ok'])
+        settled = self.api.complete_round('one')['state']
+        self.assertEqual(self.api.complete_round('one')['state'],settled)
         self.assertEqual(settled['last_round']['payout'],120)
         self.assertEqual(len(settled['last_round']['payload']['result']['details']['options']),108)
         self.assertEqual(self.api.choose('one',0)['state']['balance'],settled['balance'])
         self.assertFalse(self.api.choose('one',1)['ok'])
+
+    def test_leaf_waits_for_completion_and_retries_are_safe(self):
+        self.model.bonus=None
+        self.api.start_round('leaf',self.bets)
+        self.assertEqual(self.api.get_state()['state']['pending']['phase'],'wheel')
+        self.assertFalse(self.api.complete_round('leaf')['ok'])
+        revealed=self.api.reveal_wheel('leaf')['state']
+        self.assertEqual(revealed['pending']['phase'],'bonus')
+        self.assertIn('presentation',revealed['pending'])
+        self.assertEqual(revealed['balance'],'10000')
+        self.assertFalse(self.api.start_round('early',self.bets)['ok'])
+        settled=self.api.complete_round('leaf')['state']
+        self.assertEqual(settled['balance'],'9390')
+        self.assertEqual(self.api.complete_round('leaf')['state'],settled)
+
+    def test_selected_choice_survives_close_during_presentation(self):
+        self.api.start_round('chosen',self.bets)
+        self.api.reveal_wheel('chosen')
+        self.api.choose('chosen',10)
+        path=self.api._session.path
+        self.api._close()
+        rounds=read_session(path)['rounds']
+        self.assertEqual(len(rounds),1)
+        self.assertEqual(rounds[0]['payload']['result']['details']['choice'],10)
+
+    def test_concurrent_completion_only_commits_once(self):
+        self.api.start_round('same',self.bets)
+        self.api.reveal_wheel('same')
+        self.api.choose('same',0)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            responses=list(pool.map(lambda _:self.api.complete_round('same'),range(8)))
+        self.assertTrue(all(r['ok'] for r in responses))
+        self.assertEqual(len(read_session(self.api._session.path)['rounds']),1)
+        self.assertEqual(self.model.draws,1)
 
     def test_concurrent_start_only_generates_one_outcome(self):
         with ThreadPoolExecutor(max_workers=8) as pool:
@@ -59,10 +109,11 @@ class AppTests(unittest.TestCase):
         self.assertTrue(all(r['ok'] for r in responses))
         self.assertEqual(self.model.draws,1)
 
-    def test_skip_immediate_reveal_and_limits(self):
+    def test_skip_process_reveals_without_money_and_limits(self):
         for i in range(5):
             response=self.api.start_round(str(i),self.bets,True)
             self.assertTrue(response['ok'])
+            response=self.settle(str(i))
         self.assertFalse(response['state']['can_skip'])
         self.assertFalse(self.api.start_round('sixth',self.bets,True)['ok'])
         self.assertEqual(response['state']['last_round']['payout'],0)
@@ -83,7 +134,7 @@ class AppTests(unittest.TestCase):
         self.model.bonus=lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)])
         self.bets['numbers']=['1']*20
         self.api.start_round('storm',self.bets)
-        r=self.api.choose('storm',2)['state']['last_round']
+        r=self.settle('storm',2)['state']['last_round']
         self.assertEqual(r['payout'],8000)
         self.assertEqual(r['payout_base_units'],400)
         self.assertEqual(transport({'balance':10**25})['balance'],str(10**25))
@@ -92,7 +143,7 @@ class AppTests(unittest.TestCase):
         initial = self.api.get_state()['state']['wheel_features']
         self.api.start_round('one',self.bets)
         self.assertEqual(self.api.get_state()['state']['pending']['sector'],0)
-        record = self.api.choose('one',0)['state']['last_round']
+        record = self.settle('one')['state']['last_round']
         self.assertEqual(record['payload']['result']['details']['wheel_sector'],0)
         self.api.new_game()
         self.assertEqual(self.api.get_state()['state']['wheel_features'],initial)
@@ -100,13 +151,14 @@ class AppTests(unittest.TestCase):
     def test_leaf_sector_is_one_of_nineteen_leaf_positions(self):
         self.model.bonus=None
         for i in range(10):
-            r=self.api.start_round(str(i),self.bets,True if i%2==0 else False)['state']['last_round']
+            self.api.start_round(str(i),self.bets,i%2==0)
+            r=self.settle(str(i))['state']['last_round']
             self.assertIn(r['payload']['result']['details']['wheel_sector'],range(1,39,2))
 
     def test_chasers_place_temporary_stakes_on_all_covered_numbers(self):
         self.model.bonus=lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)])
         self.api.start_round('cover',self.bets)
-        record=self.api.choose('cover',0)['state']['last_round']
+        record=self.settle('cover')['state']['last_round']
         details=record['payload']['result']['details']
         self.assertEqual(details['chaser_coverage'],{'storm':[1],'x':[2]})
         self.assertEqual(details['temporary_number_stakes'][:3],[40,40,20])
@@ -117,14 +169,14 @@ class AppTests(unittest.TestCase):
         self.model.number_order=tuple(reversed(range(1,21)))
         response=self.api.start_round('permutation',self.bets)['state']
         self.assertEqual(response['pending']['sector'],38)
-        record=self.api.choose('permutation',0)['state']['last_round']
+        record=self.settle('permutation')['state']['last_round']
         details=record['payload']['result']['details']
         self.assertEqual(details['wheel_number_order'][details['wheel_sector']//2],1)
 
     def test_storm_and_x_temporary_bets_overlap_and_merge_once(self):
         self.model.bonus=lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)],boost=2)
         self.api.start_round('overlap',self.bets)
-        record=self.api.choose('overlap',0)['state']['last_round']
+        record=self.settle('overlap')['state']['last_round']
         details=record['payload']['result']['details']
         self.assertEqual(details['chaser_coverage'],{'storm':[1],'x':[1,2]})
         self.assertEqual(details['temporary_number_stakes'][0],60)

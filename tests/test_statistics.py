@@ -37,6 +37,8 @@ class StatisticsTests(unittest.TestCase):
             bets=asdict(Bets.from_numbers({1:1}))
             for i in range(61):
                 api.start_round(str(i),bets,i in (3,5))
+                api.reveal_wheel(str(i))
+                api.complete_round(str(i))
             path=api._session.path
             api.new_game()
             digest=hashlib.sha256(path.read_bytes()).hexdigest()

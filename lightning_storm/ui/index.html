@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
   <title>Lightning Storm · 單機實驗室</title>
   <link rel="stylesheet" href="style.css">
+  <script src="presentations.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -31,15 +32,15 @@
     </section>
     <section class="panel arena" aria-labelledby="arena-heading">
       <div class="section-head"><div><small>02 / THE STORM LAB</small><h2 id="arena-heading">等待下一場風暴</h2></div><span id="round-tag" class="pill">READY</span></div>
-      <div class="wheel-shell"><div class="wheel-pointer" aria-hidden="true"></div><canvas id="roulette" width="1000" height="1000" role="img" aria-label="固定配置的三十九格轉盤"></canvas><div class="wheel-hub"><span>ϟ</span><small>LIGHTNING</small><b>STORM</b></div></div>
-      <p id="wheel-status" class="wheel-status" role="status">feature 位置固定；每局重排號碼與 boost</p>
+      <div class="wheel-shell"><div class="wheel-pointer" aria-hidden="true"></div><canvas id="roulette" width="1000" height="1000" role="img" aria-label="每局重排的三十九格轉盤"></canvas><div class="wheel-hub"><span>ϟ</span><small>LIGHTNING</small><b>STORM</b></div></div>
+      <p id="wheel-status" class="wheel-status" role="status">每局依序重設 Bonus、配置 boost、旋轉</p>
       <div id="stage" class="stage"><div class="welcome"><div class="storm-mark">ϟ</div><small>CHOOSE. SPIN. DISCOVER.</small><h1>風暴，由此開始。</h1><p>選擇你的號碼與 Chaser，<br>探索五種 Bonus 的不同結果。</p><button id="welcome-new" class="primary">開始新遊戲 →</button></div></div>
-      <div class="legend"><span>▰ Battery</span><span>☠ Monster</span><span>◉ Fireball</span><span>▦ Hot Spot</span><span>ϟ Storm</span><span>👎 差評</span></div>
+      <div id="feature-legend" class="legend"></div>
     </section>
     <aside class="panel results" aria-labelledby="result-heading">
       <div class="section-head"><div><small>03 / ROUND RESULT</small><h2 id="result-heading">回合結果</h2></div></div>
       <div id="result"><div class="empty"><span>—</span><p>每個結果都會記錄在本次存檔。<br>跳過的回合也能查看完整結果。</p></div></div>
-      <details class="rules"><summary>玩法與結算</summary><p>號碼注額＝累計籌碼面額。Storm Chaser 費用為有效注額 ×2.7，在當局 Storm 號碼代投；X Chaser 費用為有效注額 ×7.8，在當局每個 boost 號碼各代投。命中時與原注合併。</p><p>派彩＝有效注額 × 最終倍率，不另退本金。金額不封頂；Storm 倍率上限 20,000×，其餘 10,000×。差評不可下注。</p><p id="model-rtp">目前為歷史校準的近似模型，部分生成機率未公開。</p></details>
+      <details class="rules"><summary>玩法與結算</summary><p>號碼注額＝累計籌碼面額。Storm Chaser 費用為有效注額 ×2.7，在當局 Storm 號碼代投；X Chaser 費用為有效注額 ×7.8，在當局每個 boost 號碼各代投。命中時與原注合併。</p><p>派彩＝有效注額 × 最終倍率，不另退本金。金額不封頂；Storm 倍率上限 20,000×，其餘 10,000×。Evo Leaf 不可下注。</p><p id="model-rtp">目前為歷史校準的近似模型，部分生成機率未公開。</p></details>
     </aside>
   </main>
   <section id="history-view" hidden>
@@ -48,7 +49,7 @@
     <div id="stats-cards" class="stats-cards"></div>
     <div id="distribution-summary" class="distribution-summary"></div>
     <div class="panel chart-panel"><div class="section-head"><div><small>BANKROLL / ROUND BY ROUND</small><h2>餘額走勢</h2></div><span id="chart-hover" class="chart-hover">移動游標查看每回合餘額</span></div><div class="chart-legend"><span class="actual">實際餘額</span><span class="best">┄ 最佳</span><span class="mean">┄ 均值</span><span class="worst">┄ 最差</span></div><div id="balance-chart"></div><p id="timeline-note" class="fine">假想線沿用實際下注與跳過，只替換 Hot Spot／Storm 的結果。</p></div>
-    <div class="history-columns"><div class="panel history-list"><div class="section-head"><div><small>COMPLETE ROUND LEDGER</small><h2>逐回合明細</h2></div><div class="filters"><select id="kind-filter" aria-label="下注或跳過"><option value="all">全部回合</option><option value="paid">已下注</option><option value="skipped">已跳過</option></select><select id="bonus-filter" aria-label="Bonus 篩選"><option value="all">全部結果</option><option value="Leaf">👎 差評</option><option value="BatteryCharger">Battery Charge</option><option value="MonsterMash">Monster Mash</option><option value="Fireball">Fireball</option><option value="HotSpot">Hot Spot</option><option value="StormBonus">Lightning Storm</option></select></div></div>
+    <div class="history-columns"><div class="panel history-list"><div class="section-head"><div><small>COMPLETE ROUND LEDGER</small><h2>逐回合明細</h2></div><div class="filters"><select id="kind-filter" aria-label="下注或跳過"><option value="all">全部回合</option><option value="paid">已下注</option><option value="skipped">已跳過</option></select><select id="bonus-filter" aria-label="Bonus 篩選"><option value="all">全部結果</option><option value="Leaf">Evo Leaf</option><option value="BatteryCharger">Battery Charge</option><option value="MonsterMash">Monster Mash</option><option value="Fireball">Fireball</option><option value="HotSpot">Hot Spot</option><option value="StormBonus">Lightning Storm</option></select></div></div>
       <div class="table-scroll"><table><thead><tr><th>回合</th><th>結果</th><th>下注</th><th>派彩</th><th>淨損益</th><th>餘額</th></tr></thead><tbody id="history-rows"></tbody></table></div>
       <div class="pagination"><button id="prev-page">← 上一頁</button><span id="page-label"></span><button id="next-page">下一頁 →</button></div>
     </div><aside class="panel archive-detail"><div class="section-head"><div><small>ROUND EXPLORER</small><h2 id="detail-title">選擇一個回合</h2></div></div><div id="detail-metrics"></div><div id="detail-stage" class="stage"><p class="pending-copy">點選左側回合，查看完整盤面與結果。<br>跳過回合也保留全部明細。</p></div><details class="trace" style="margin:18px"><summary>完整原始明細</summary><pre id="detail-json"></pre></details></aside></div>

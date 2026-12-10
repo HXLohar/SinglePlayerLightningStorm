@@ -119,19 +119,21 @@ def monster_mash(reels, *, boost=1):
         raise ValueError('Monster Mash requires three reels')
     boost = boost_value(boost)
     for kind, value in reels:
-        if kind not in ('Regular', 'Global', 'ResolvedSpecial'):
-            raise ValueError('Only decoded Regular and Global reels are supported; Special needs source decoding')
+        if kind not in ('Regular', 'Global', 'Special'):
+            raise ValueError('Reels must be Regular, Global or Special')
         integer(value, 'reel multiplier', 1, 10000)
+    if sum(kind == 'Special' for kind,_ in reels) > 2:
+        raise ValueError('At most two Special reels are allowed')
     regulars = [value for kind, value in reels if kind == 'Regular']
     if not regulars:
         raise ValueError('An all-Global combination has no confirmed public rule')
     total = sum(regulars)*boost
-    global_product = prod(value for kind, value in reels if kind == 'Global')
+    global_product = prod(value for kind, value in reels if kind in ('Global','Special'))
     uncapped = total*global_product
     final = min(uncapped, 10000)
     return BonusResult('MonsterMash', boost, (final,), (
         {'step': 'decoded_reels', 'reels': reels,
-         'resolved_special': 'Special effects are already reflected in supplied Regular values'},
+         'special_policy': 'Special and Global multiply the sum of Regular values'},
         {'step': 'regular_sum', 'values': regulars, 'sum': sum(regulars)},
         {'step': 'wheel_boost', 'factor': boost, 'regular_total': total},
         {'step': 'global_product', 'factor': global_product, 'uncapped': uncapped, 'final': final, 'cap': 10000}),

@@ -82,15 +82,18 @@ class ModelTests(unittest.TestCase):
 
     def test_portrait_hotspot_one_or_two_peaks_and_nine_doubled_cells(self):
         counts = set()
+        wraps = 0
         for _ in range(100):
             result = self.model.bonus('HotSpot')
             self.assertEqual((result.metadata['rows'], result.metadata['columns']), (12,9))
             counts.add(result.metadata['base_board'].count(100))
             cells = result.metadata['doubled_cells']
+            wraps += (0 in {i//9 for i in cells} and 11 in {i//9 for i in cells}) or (0 in {i%9 for i in cells} and 8 in {i%9 for i in cells})
             self.assertEqual(len(set(cells)), 9)
             self.assertEqual(len({i//9 for i in cells}), 3)
             self.assertEqual(len({i%9 for i in cells}), 3)
         self.assertEqual(counts, {1,2})
+        self.assertGreater(wraps,0)
 
     def test_physical_prior_geometry_and_reproducibility(self):
         rows = self.model.reference['fireball']['rows']
