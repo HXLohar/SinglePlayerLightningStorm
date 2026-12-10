@@ -9,7 +9,9 @@
     "four selectable languages",
     "English UI has no untranslated Chinese text",
     "generated globe icon loads from local assets",
-    "recent rounds sit directly above the middle Storm Lab section",
+    "recent rounds occupy the Storm Lab heading area",
+    "duplicate result panel and bottom legend removed",
+    "wheel enlarged beyond the old 350 pixel cap",
     "empty new game cannot open statistics",
     "rules show the calibrated model RTP",
     "chip picker opens a modal",
@@ -67,7 +69,7 @@
     "Storm reveals all offers",
     "Storm formula visible",
     "Storm merges original and Chaser stakes",
-    "Leaf uses the user provided EvoLeaf image",
+    "Leaf result shown once in the right panel",
     "recent history includes completed rounds",
     "skips reveal results without money movement",
     "skipped Bonus has a red nonparticipation label",
@@ -95,7 +97,7 @@
     "new sessions retain twenty feature sectors",
     "BigInt wager remains exact",
     "unaffordable large bet does not generate or debit",
-    "interrupted animation still reveals the locked round",
+    "interrupted animation still reveals the locked round without a duplicate panel",
     "interrupted animation does not charge twice or lose settlement",
     "statistics opens the current new save after its first round",
     "recent history keeps exactly the latest twelve rounds",
@@ -108,6 +110,6 @@
     "1050 x 740 has no horizontal overflow: es"
   ],
   "errors": [],
-  "checked_at_utc": "2026-12-10T15:53:50.027832+00:00",
+  "checked_at_utc": "2026-12-10T16:02:09.705618+00:00",
   "renderer": "Windows EdgeChromium / pywebview 6.2.1"
 }

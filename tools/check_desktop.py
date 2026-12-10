@@ -60,8 +60,10 @@ CHECKS = r"""
   const translatedBody=document.body.cloneNode(true);translatedBody.querySelectorAll('#language-dialog,pre,script').forEach(node=>node.remove());
   assert(!/[\u3400-\u9fff]/.test(translatedBody.textContent),'English UI has no untranslated Chinese text');
   assert(document.querySelector('#language-picker img').naturalWidth>0,'generated globe icon loads from local assets');
-  assert(document.getElementById('recent-panel').parentElement.classList.contains('center-column')&&document.getElementById('recent-panel').nextElementSibling.classList.contains('arena'),'recent rounds sit directly above the middle Storm Lab section');
+  assert(document.getElementById('recent-panel').parentElement.classList.contains('arena-top'),'recent rounds occupy the Storm Lab heading area');
   await click('new-game',()=>state.active);
+  assert(document.getElementById('stage').children.length===0&&!document.getElementById('feature-legend'),'duplicate result panel and bottom legend removed');
+  const largeWheel=document.querySelector('.wheel-shell').getBoundingClientRect();assert(largeWheel.width>450,'wheel enlarged beyond the old 350 pixel cap');
   await showHistory();assert(document.getElementById('history-view').hidden,'empty new game cannot open statistics');
   assert(document.getElementById('model-rtp').textContent.includes('95.13%'),'rules show the calibrated model RTP');
   const fixedLayout=JSON.stringify(state.wheel_features);
@@ -134,7 +136,7 @@ CHECKS = r"""
   assert(document.querySelector('#stage .formula').textContent.includes('100'),'Storm formula visible');
   assert(state.last_round.payout===8000,'Storm merges original and Chaser stakes');
   await click('spin',()=>state.last_round?.sequence===6);
-  assert(document.getElementById('stage').textContent.includes('Evo Leaf')&&!!document.querySelector('#stage img[src="assets/EvoLeaf.png"]'),'Leaf uses the user provided EvoLeaf image');
+  assert(document.getElementById('result').textContent.includes('Evo Leaf')&&!!document.querySelector('#result img[src="assets/EvoLeaf.png"]')&&document.getElementById('stage').children.length===0,'Leaf result shown once in the right panel');
   assert(document.querySelectorAll('#recent-rounds .recent-round').length===6,'recent history includes completed rounds');
   const balance=state.balance;
   for(let n=7;n<=11;n++)await click('skip',()=>state.last_round?.sequence===n);
@@ -174,7 +176,7 @@ CHECKS = r"""
   document.getElementById('full-cover').click();
   const realAnimation=animateWheel;animateWheel=async()=>{throw Error('simulated interruption');};
   try{await click('spin',()=>state.last_round?.sequence===1);}finally{animateWheel=realAnimation;}
-  assert(document.getElementById('stage').textContent.includes('Evo Leaf'),'interrupted animation still reveals the locked round');
+  assert(document.getElementById('result').textContent.includes('Evo Leaf')&&document.getElementById('stage').children.length===0,'interrupted animation still reveals the locked round without a duplicate panel');
   assert(state.balance==='9390','interrupted animation does not charge twice or lose settlement');
   await click('history-tab',()=>!!historyData);assert(historyData.name===state.save_name,'statistics opens the current new save after its first round');
   document.getElementById('back-play').click();

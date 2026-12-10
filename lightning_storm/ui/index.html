@@ -34,13 +34,11 @@
       <p class="fine" id="skip-hint" data-i18n="skipHint">最多連跳 5 次；任意 20 回合最多跳過 10 次</p>
     </section>
     <div class="center-column">
-      <section id="recent-panel" class="recent-panel" aria-labelledby="recent-heading"><small id="recent-heading" data-i18n="recent"></small><div id="recent-rounds" class="recent-rounds"></div></section>
     <section class="panel arena" aria-labelledby="arena-heading">
-      <div class="section-head"><div><small data-i18n="stormLab">02 / THE STORM LAB</small><h2 id="arena-heading" data-i18n="waiting">等待下一場風暴</h2></div><span id="round-tag" class="pill" data-i18n="ready">READY</span></div>
+      <div class="section-head arena-top"><div class="arena-label"><small data-i18n="stormLab">02 / THE STORM LAB</small><h2 id="arena-heading" data-i18n="waiting">等待下一場風暴</h2></div><section id="recent-panel" class="recent-panel" aria-labelledby="recent-heading"><small id="recent-heading" data-i18n="recent"></small><div id="recent-rounds" class="recent-rounds"></div></section><span id="round-tag" class="pill" data-i18n="ready">READY</span></div>
       <div class="wheel-shell"><div class="wheel-pointer" aria-hidden="true"></div><canvas id="roulette" width="1000" height="1000" role="img" data-i18n-aria="wheelLabel"></canvas><div class="wheel-hub"><span>ϟ</span><small>LIGHTNING</small><b>STORM</b></div></div>
       <p id="wheel-status" class="wheel-status" role="status" data-i18n="wheelHelp">每局依序重設 Bonus、配置 boost、旋轉</p>
-      <div id="stage" class="stage"><div class="welcome"><div class="storm-mark">ϟ</div><small data-i18n="welcome">CHOOSE. SPIN. DISCOVER.</small><h1 data-i18n="waiting">風暴，由此開始。</h1><p data-i18n="welcome"></p><button id="welcome-new" class="primary" data-i18n="newGame">開始新遊戲 →</button></div></div>
-      <div id="feature-legend" class="legend"></div>
+      <div id="stage" class="stage"></div>
     </section>
     </div>
     <aside class="panel results" aria-labelledby="result-heading">
