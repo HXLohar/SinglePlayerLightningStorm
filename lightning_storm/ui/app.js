@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const names = {BatteryCharger:'Battery Charge',MonsterMash:'Monster Mash',Fireball:'Fireball',HotSpot:'Hot Spot',StormBonus:'Lightning Storm',Leaf:'差評'};
 const icons = {BatteryCharger:'▰',MonsterMash:'☠',Fireball:'◉',HotSpot:'▦',StormBonus:'ϟ',Leaf:'👎'};
-let state = null, busy = false, lastSequence = null;
+let state = null, busy = false, lastSequence = null, historyData = null, historyPage = 0;
 const money = n => BigInt(n ?? 0).toLocaleString('en-US');
 const esc = s => String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const multiplier = n => Number(n).toLocaleString('en-US',{maximumFractionDigits:2})+'×';
@@ -24,6 +24,8 @@ function updateWager(){try{const b=bets(),tenths=b.numbers.reduce((s,n)=>s+BigIn
 }catch{$('wager').textContent='—';}lockControls();}
 function lockControls(){const pending=!!state?.pending;document.querySelectorAll('.betting input,.betting select,.betting .stepper button,#full-cover,#clear-bets').forEach(e=>e.disabled=busy||pending);
   $('new-game').disabled=busy||pending;$('spin').disabled=busy||pending||!state?.active;$('skip').disabled=busy||!state?.can_skip;document.querySelectorAll('[data-choice]').forEach(e=>e.disabled=busy);
+  document.querySelectorAll('#history-view select,#refresh-history,[data-round]').forEach(e=>e.disabled=busy);
+  $('prev-page').disabled=busy||historyPage===0;$('next-page').disabled=busy||!historyData||historyPage+1>=historyData.pages;
 }
 function renderWheel(assignments=[],wheel=null){$('wheel-strip').innerHTML=Array.from({length:20},(_,i)=>{const [name,boost]=assignments[i]||['',1];return `<div class="sector ${boost>1?'boost':''} ${wheel?.number===i+1?'winner':''}" title="${i+1} · ${esc(names[name]||'未開局')} · ${boost}×">${i+1}<i>${icons[name]||'·'}</i>${boost>1?`<small>×${boost}</small>`:''}</div>`;}).join('');}
 function renderState(s){state=s;$('balance').textContent=money(s.balance);$('save-label').textContent=s.save_name||'開始新遊戲，每次從 10,000 分出發';
@@ -59,8 +61,40 @@ function drawFireball(canvas,metadata,events){const ctx=canvas.getContext('2d'),
   for(let row=0;row<16;row++){const cols=row%2===0?10:9;for(let col=0;col<cols;col++){if((row===7&&col===4)||(row===8&&(col===4||col===5)))continue;const i=index++,x=55+(col+(10-cols)/2)*54,y=35+row*35;const value=final[i]??values[i];ctx.beginPath();ctx.arc(x,y,15,0,Math.PI*2);ctx.fillStyle=i===last?.pocket?'#4c7c60':value===null?'#685b2c':value>=100?'#663248':'#183040';ctx.fill();ctx.strokeStyle=i===last?.pocket?'#a7ffce':'#385266';ctx.stroke();ctx.fillStyle=value===null?'#ffe296':'#e3edf5';ctx.font='11px Segoe UI';ctx.textAlign='center';ctx.fillText(value===null?'×2':value,x,y+4);}}
   ctx.beginPath();ctx.arc(300,306,34,0,Math.PI*2);ctx.fillStyle='#5d6d7c';ctx.fill();ctx.fillStyle='#bbcad3';ctx.font='24px Segoe UI';ctx.fillText('◈',300,314);
 }
-async function boot(){setupBets();renderWheel();$('new-game').addEventListener('click',()=>action(()=>api('new_game')));$('welcome-new').addEventListener('click',()=>action(()=>api('new_game')));$('full-cover').addEventListener('click',()=>{document.querySelectorAll('.count').forEach(e=>e.value='1');updateWager();});$('clear-bets').addEventListener('click',()=>{document.querySelectorAll('.count').forEach(e=>e.value='0');updateWager();});
+function showPlay(){ $('play-view').hidden=false;$('history-view').hidden=true;$('play-tab').classList.add('active');$('history-tab').classList.remove('active');}
+async function showHistory(){await action(async()=>{const r=await api('list_saves'),old=$('save-picker').value;$('save-picker').innerHTML=r.saves.map(s=>`<option value="${esc(s.name)}" ${s.error?'disabled':''}>${esc(s.error?'⚠ '+s.name:(s.current?'本次 · ':'')+s.created_at.slice(0,19).replace('T',' ')+' · '+s.rounds+' 回合')}</option>`).join('');
+  if(r.saves.some(s=>s.name===old&&!s.error))$('save-picker').value=old;
+  $('play-view').hidden=true;$('history-view').hidden=false;$('play-tab').classList.remove('active');$('history-tab').classList.add('active');historyPage=0;
+  if(!r.saves.some(s=>!s.error)){historyData=null;$('stats-cards').innerHTML='<p class="fine">還沒有可回顧的存檔，先開始一場新遊戲。</p>';$('distribution-summary').innerHTML='';$('balance-chart').innerHTML='';$('history-rows').innerHTML='';$('detail-json').textContent='';$('detail-stage').innerHTML='';return;}
+  await loadHistory();});}
+async function loadHistory(){if(!$('save-picker').value)return;const r=await api('get_history',$('save-picker').value,historyPage,$('kind-filter').value,$('bonus-filter').value);historyData=r;historyPage=r.page;
+  $('archive-note').textContent=`唯讀回顧 · ${r.name} · ${r.session.model_version} · 統計僅包含已完成回合`;
+  const s=r.summary;const cards=[['結束餘額',money(s.ending_balance)+' PTS'],['淨損益',(BigInt(s.net)>0?'+':'')+money(s.net)+' PTS'],['累計下注',money(s.total_bet)+' PTS'],['累計派彩',money(s.total_payout)+' PTS'],['回合',s.rounds+' / 已下注 '+s.paid_rounds+' / 跳過 '+s.skipped_rounds],['實際支付率',s.gross_return===null?'—':(s.gross_return*100).toFixed(2)+'%'],['最大回撤',money(s.max_drawdown)+' PTS'],['有派彩回合',s.winning_paid_rounds+' / '+s.paid_rounds]];
+  $('stats-cards').innerHTML=cards.map(([label,value])=>`<div class="stat-card"><small>${label}</small><strong>${value}</strong></div>`).join('');renderChart(s.balance_series);
+  $('stats-cards').children[1].classList.toggle('loss',BigInt(s.net)<0);
+  $('distribution-summary').innerHTML='<span>落點分布 · 含跳過</span>'+Object.keys(names).map(name=>`<span>${icons[name]} ${names[name]} <b>${s.symbols[name]||0}</b></span>`).join('')+'<span>開中格 boost：'+(Object.entries(s.boosts).map(([v,n])=>`${v}× ${n}次`).join(' ／ ')||'無')+'</span>';
+  $('history-rows').innerHTML=r.records.map(v=>`<tr><td><button class="round-link" data-round="${v.sequence}">#${v.sequence}</button><small>${v.skipped?'跳過':'已下注'}</small></td><td>${icons[v.wheel.bonus||'Leaf']} ${esc(names[v.wheel.bonus||'Leaf'])}<small>${v.wheel.number?'#'+v.wheel.number+' · ':''}boost ${v.wheel.boost}×${v.multiplier?' · '+v.multiplier+'×':''}</small></td><td>${money(v.total_bet)}</td><td>${money(v.payout)}</td><td class="${BigInt(v.net)<0?'loss':'gain'}">${money(v.net)}</td><td>${money(v.balance_after)}</td></tr>`).join('')||'<tr><td colspan="6" class="no-records">沒有符合的回合。</td></tr>';
+  $('page-label').textContent=`${r.page+1} / ${r.pages} 頁 · ${r.filtered_rounds} 個符合回合`;$('prev-page').disabled=r.page===0;$('next-page').disabled=r.page+1>=r.pages;
+  $('detail-title').textContent='選擇一個回合';$('detail-metrics').innerHTML='';$('detail-stage').innerHTML='<p class="pending-copy">點選左側回合，查看盤面與完整過程。</p>';$('detail-json').textContent='';
+  $('history-rows').querySelectorAll('[data-round]').forEach(b=>b.addEventListener('click',()=>action(async()=>{const detail=await api('get_round',r.name,Number(b.dataset.round));renderArchiveRound(detail.record);})));
+}
+function renderArchiveRound(r){const w=r.payload.result.wheel;$('detail-title').textContent=`#${r.sequence} · ${names[w.bonus||'Leaf']}${r.skipped?' · 已跳過':''}`;
+  $('detail-metrics').innerHTML=metric('結束時間',esc(r.settled_at.slice(0,19).replace('T',' ')))+metric('總下注 / 派彩',money(r.total_bet)+' / '+money(r.payout))+metric('派彩 / base bet',money(r.payout_base_units)+'×')+metric('派彩 / 總下注',r.payout_total_bet_multiple===null?'—':multiplier(r.payout_total_bet_multiple))+
+    (r.payload.result.details.final_summary?metric('最終倍率範圍',multiplier(r.payload.result.details.final_summary.min)+' – '+multiplier(r.payload.result.details.final_summary.max))+metric('最終倍率均值',multiplier(r.payload.result.details.final_summary.mean)):'');
+  const b=r.payload.bets;
+  $('detail-metrics').innerHTML+=metric('回合前 / 後餘額',money(r.balance_before)+' / '+money(r.balance_after))+`<div class="bet-description">${r.skipped?'跳過 · 沒有實際下注':'base bet '+money(b.base_bet)+' · '+b.numbers.map((n,i)=>BigInt(n)>0?'#'+(i+1)+'：'+money(n)+'份':null).filter(Boolean).join('、')+' · Storm Chaser '+money(b.storm_chaser)+'份 · X Chaser '+money(b.x_chaser)+'份'}</div>`;
+  renderBonus(r,$('detail-stage'));$('detail-json').textContent=JSON.stringify(r,null,2);
+}
+function renderChart(series){const values=series.map(p=>BigInt(p.balance));let low=values.reduce((a,b)=>a<b?a:b),high=values.reduce((a,b)=>a>b?a:b);if(high===low){low=low>0n?low-1n:0n;high+=1n;}const span=high-low;
+  const xy=series.map((p,i)=>[65+820*i/Math.max(1,series.length-1),195-160*Number((BigInt(p.balance)-low)*1000000n/span)/1000000]);
+  $('balance-chart').innerHTML=`<svg viewBox="0 0 920 235" role="img" aria-label="餘額走勢；包含跳過回合的持平餘額"><defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9cf0cc" stop-opacity=".18"/><stop offset="100%" stop-color="#9cf0cc" stop-opacity="0"/></linearGradient></defs>${[0,1,2].map(t=>`<line x1="65" x2="885" y1="${35+t*80}" y2="${35+t*80}" stroke="#293642" stroke-dasharray="3 5"/><text x="55" y="${39+t*80}" text-anchor="end">${esc(money(high-span*BigInt(t)/2n))}</text>`).join('')}<path d="M${xy[0][0]},195 L${xy.map(p=>p.join(',')).join(' L')} L885,195 Z" fill="url(#chart-fill)"/><polyline points="${xy.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#9cf0cc" stroke-width="2"/><line id="chart-cursor" x1="65" x2="65" y1="30" y2="200" stroke="#f0c877" opacity="0"/><text x="65" y="220">開始</text><text x="885" y="220" text-anchor="end">第 ${series.at(-1).sequence} 回合</text></svg>`;
+  const svg=$('balance-chart').querySelector('svg');svg.addEventListener('pointermove',e=>{const box=svg.getBoundingClientRect(),x=(e.clientX-box.left)*920/box.width,index=Math.max(0,Math.min(series.length-1,Math.round((x-65)/820*(series.length-1)))),p=series[index];$('chart-hover').textContent=`${p.sequence?'第 '+p.sequence+' 回合':'開局'}${p.skipped?' · 跳過':''} · ${money(p.balance)} PTS`;const cursor=$('chart-cursor');cursor.setAttribute('x1',xy[index][0]);cursor.setAttribute('x2',xy[index][0]);cursor.setAttribute('opacity','1');});
+}
+async function boot(){setupBets();renderWheel();$('new-game').addEventListener('click',()=>action(()=>{showPlay();return api('new_game');}));$('welcome-new').addEventListener('click',()=>action(()=>api('new_game')));$('full-cover').addEventListener('click',()=>{document.querySelectorAll('.count').forEach(e=>e.value='1');updateWager();});$('clear-bets').addEventListener('click',()=>{document.querySelectorAll('.count').forEach(e=>e.value='0');updateWager();});
   $('spin').addEventListener('click',()=>action(()=>api('start_round',crypto.randomUUID(),bets(),false)));$('skip').addEventListener('click',()=>action(()=>api('start_round',crypto.randomUUID(),bets(),true)));
+  $('play-tab').addEventListener('click',showPlay);$('back-play').addEventListener('click',showPlay);$('history-tab').addEventListener('click',showHistory);$('refresh-history').addEventListener('click',showHistory);
+  ['save-picker','kind-filter','bonus-filter'].forEach(id=>$(id).addEventListener('change',()=>{historyPage=0;action(loadHistory);}));
+  $('prev-page').addEventListener('click',()=>{if(historyPage>0){historyPage--;action(loadHistory);}});$('next-page').addEventListener('click',()=>{if(historyData&&historyPage+1<historyData.pages){historyPage++;action(loadHistory);}});
   await action(()=>api('get_state'));
 }
 window.addEventListener('pywebviewready',boot,{once:true});

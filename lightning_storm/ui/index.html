@@ -11,7 +11,7 @@
 <body>
   <header>
     <div class="brand"><span class="bolt">ϟ</span><div>LIGHTNING <b>STORM</b><small>單機實驗室 <span>／ LOCAL PLAY</span></small></div></div>
-    <nav aria-label="主選單"><button id="play-tab" class="tab active">遊玩</button><button id="history-tab" class="tab" disabled>統計與回顧</button></nav>
+    <nav aria-label="主選單"><button id="play-tab" class="tab active">遊玩</button><button id="history-tab" class="tab">統計與回顧</button></nav>
     <div class="bank"><small>可用餘額</small><strong id="balance">10,000</strong><span>PTS</span></div>
     <button id="new-game" class="quiet">＋ 新遊戲</button>
   </header>
@@ -41,7 +41,17 @@
       <details class="rules"><summary>玩法與結算</summary><p>號碼注額＝份數 × base bet。Storm Chaser 每份成本 2.7×；X Chaser 每份成本 7.8×。命中 Storm 或 boost 號碼時，各增加一份有效注額。</p><p>派彩＝有效注額 × 最終倍率，不另退本金。金額不封頂；Storm 倍率上限 20,000×，其餘 10,000×。差評不可下注。</p><p>目前為歷史校準的近似模型，部分生成機率未公開，不能視為官方 RTP。</p></details>
     </aside>
   </main>
-  <section id="history-view" hidden></section>
+  <section id="history-view" hidden>
+    <div class="history-heading"><div><small>SESSION ARCHIVE / REVIEW ONLY</small><h1>每一場風暴，都有跡可循。</h1></div><div class="archive-picker"><label for="save-picker">選擇存檔</label><select id="save-picker"></select><button id="refresh-history" class="quiet">重新整理</button><button id="back-play" class="quiet">返回遊玩 →</button></div></div>
+    <p id="archive-note" class="fine">存檔僅供回顧；新遊戲另建 session。</p>
+    <div id="stats-cards" class="stats-cards"></div>
+    <div id="distribution-summary" class="distribution-summary"></div>
+    <div class="panel chart-panel"><div class="section-head"><div><small>BANKROLL / ROUND BY ROUND</small><h2>餘額走勢</h2></div><span id="chart-hover" class="chart-hover">移動游標查看每回合餘額</span></div><div id="balance-chart"></div></div>
+    <div class="history-columns"><div class="panel history-list"><div class="section-head"><div><small>COMPLETE ROUND LEDGER</small><h2>逐回合明細</h2></div><div class="filters"><select id="kind-filter" aria-label="下注或跳過"><option value="all">全部回合</option><option value="paid">已下注</option><option value="skipped">已跳過</option></select><select id="bonus-filter" aria-label="Bonus 篩選"><option value="all">全部結果</option><option value="Leaf">👎 差評</option><option value="BatteryCharger">Battery Charge</option><option value="MonsterMash">Monster Mash</option><option value="Fireball">Fireball</option><option value="HotSpot">Hot Spot</option><option value="StormBonus">Lightning Storm</option></select></div></div>
+      <div class="table-scroll"><table><thead><tr><th>回合</th><th>結果</th><th>下注</th><th>派彩</th><th>淨損益</th><th>餘額</th></tr></thead><tbody id="history-rows"></tbody></table></div>
+      <div class="pagination"><button id="prev-page">← 上一頁</button><span id="page-label"></span><button id="next-page">下一頁 →</button></div>
+    </div><aside class="panel archive-detail"><div class="section-head"><div><small>ROUND EXPLORER</small><h2 id="detail-title">選擇一個回合</h2></div></div><div id="detail-metrics"></div><div id="detail-stage" class="stage"><p class="pending-copy">點選左側回合，查看完整盤面與結果。<br>跳過回合也保留全部明細。</p></div><details class="trace" style="margin:18px"><summary>完整原始明細</summary><pre id="detail-json"></pre></details></aside></div>
+  </section>
   <div id="toast" role="alert" hidden></div>
   <footer><span>OFFLINE · NO REAL MONEY</span><span>完整記錄每一次選擇</span></footer>
 </body>

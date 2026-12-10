@@ -3,10 +3,12 @@ from dataclasses import asdict
 from functools import wraps
 from pathlib import Path
 from random import Random
+import sqlite3
 from threading import RLock
 
 from .core import BASE_BETS, Bets, ResolvedRound, Session, canonical, integer, read_session
 from .model import ApproximateModel
+from .statistics import round_preview, summarize
 
 UI = Path(__file__).with_name('ui')
 
@@ -28,7 +30,7 @@ def bridge(method):
         with self._lock:
             try:
                 return transport({'ok': True, **method(self, *args, **kwargs)})
-            except (ValueError, TypeError, KeyError) as exc:
+            except (ValueError, TypeError, KeyError, OSError, sqlite3.DatabaseError) as exc:
                 return {'ok': False, 'error': str(exc)}
     return call
 
@@ -133,6 +135,51 @@ class GameAPI:
             raise ValueError('選擇不屬於目前回合。')
         self._finish(choice)
         return self._state()
+
+    def _archive_path(self, name):
+        if name == 'current' and self._session:
+            return self._session.path
+        if not isinstance(name, str) or Path(name).name != name or not name.endswith('.sqlite'):
+            raise ValueError('無效的存檔名稱。')
+        path = (self._directory/name).resolve()
+        if path.parent != self._directory or not path.is_file():
+            raise ValueError('找不到這個存檔。')
+        return path
+
+    @bridge
+    def list_saves(self):
+        saves = []
+        for path in sorted(self._directory.glob('*.sqlite'),reverse=True):
+            try:
+                archive = read_session(self._archive_path(path.name))
+                saves.append({'name':path.name, 'created_at':archive['session']['created_at'],
+                              'balance':str(archive['session']['balance']), 'rounds':len(archive['rounds']),
+                              'current':bool(self._session and path == self._session.path)})
+            except (ValueError, OSError, sqlite3.DatabaseError, TypeError, KeyError):
+                saves.append({'name':path.name, 'error':'存檔無法讀取或版本不支援'})
+        return {'saves':saves}
+
+    @bridge
+    def get_history(self, name='current', page=0, kind='all', bonus='all'):
+        integer(page,'頁碼',0)
+        if kind not in ('all','paid','skipped') or bonus not in ('all','Leaf','BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus'):
+            raise ValueError('無效的篩選條件。')
+        archive = read_session(self._archive_path(name))
+        filtered = [r for r in reversed(archive['rounds'])
+                    if (kind == 'all' or r['skipped'] == (kind == 'skipped'))
+                    and (bonus == 'all' or (r['payload']['result']['wheel']['bonus'] or 'Leaf') == bonus)]
+        return {'summary':summarize(archive), 'session':archive['session'], 'name':self._archive_path(name).name,
+                'records':[round_preview(r) for r in filtered[page*50:(page+1)*50]],
+                'page':page, 'pages':max(1,(len(filtered)+49)//50), 'filtered_rounds':len(filtered)}
+
+    @bridge
+    def get_round(self, name, sequence):
+        integer(sequence,'回合編號',1)
+        archive = read_session(self._archive_path(name))
+        record = next((r for r in archive['rounds'] if r['sequence'] == sequence),None)
+        if not record:
+            raise ValueError('找不到這個回合。')
+        return {'record':record}
 
     def _close(self):
         with self._lock:
