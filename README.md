@@ -2,7 +2,7 @@
 
 本地單機 Lightning Storm，首版以 Python 原始碼交付。已有歷史研究、下注存檔核心、五種 Bonus 近似生成模型及 pywebview 可玩介面。
 
-使用 Python 3.13 或以上。研究與核心只使用標準庫。
+Windows 桌面版建議 Python 3.13；核心也在 Python 3.14 驗證。研究與核心只使用標準庫。
 
 ## 桌面遊戲
 
@@ -64,7 +64,7 @@ py -3.13 -m lightning_storm --sample 20 --seed 42
 ```
 
 `--demo` 執行五種固定案例。`--sample` 使用明確標記的近似模型，採全包下注與事前等機率選擇，每次建立新 SQLite 存檔，餘額不足時停止。
-輸出包含最終倍率範圍／均值、派彩／base bet、派彩／總下注與餘額；存檔保存完整盤面、過程與模型配置。這是核心取樣入口，桌面互動在階段 4。
+輸出包含最終倍率範圍／均值、派彩／base bet、派彩／總下注與餘額；存檔保存完整盤面、過程與模型配置。省略 `--demo`／`--sample` 即啟動桌面遊戲。
 
 `lightning_storm.bonuses` 接受明確提供的盤面及事件路徑：
 
@@ -92,3 +92,13 @@ py -3.13 -m tools.calibrate_model
 `symbol_layout()` 只打散編號格的固定符號；`spin_wheel()` 驗證配置並從 39 個物理格等機率抽樣，Storm 固定 1/39。
 Boost 的真實每輪個數與分配尚待全輪資料，近似模型在 2–5 的假設支持範圍內匹配實測均值；現有統計只包含開中格的倍率。
 無輪盤 boost 的各 Bonus EV、抽樣區間與限制見研究報告；[資料需求與 TrackerSino 詢價文本](docs/DATA_REQUIREMENTS.md)列出購買前需要確認的欄位。
+
+## 驗證與交付
+
+```powershell
+.\.venv\Scripts\python.exe -W error::ResourceWarning -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m tools.check_desktop
+```
+
+第二個命令會暫時開啟獨立的 WebView2 測試視窗，使用臨時存檔自動檢查五種 Bonus 與主要操作，再關閉。它不使用或修改玩家既有存檔。
+驗收項目、操作指南與已知限制見 [docs/DELIVERY.md](docs/DELIVERY.md)，整合檢查結果在 `docs/DESKTOP_CHECK.json`。首版只交付原始碼，不含 EXE。

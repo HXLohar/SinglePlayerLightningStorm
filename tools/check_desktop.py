@@ -1,0 +1,150 @@
+"""Exercise the real Windows WebView2 UI with disposable deterministic sessions.
+
+This is a development check, never a playable casino model. It opens its own window,
+uses temporary saves and writes a small validation receipt before closing.
+"""
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import tempfile
+import time
+
+from lightning_storm.app import GameAPI, UI
+from lightning_storm.bonuses import battery_charger, fireball, hot_spot, lightning_storm, monster_mash, symbol_layout
+from lightning_storm.core import WheelResult
+
+
+class Fixtures:
+    version = 'desktop-integration-fixtures-not-random'
+    def __init__(self):
+        board = [3]*108
+        board[10] = 100
+        self.bonuses = [
+            battery_charger([('Global',2)]+[('Regular',v) for v in (5,10,15,20,25,30,40,50,100)],['green','green']),
+            monster_mash([('Regular',10),('Global',5),('Regular',5)]),
+            fireball([None]+[5]*148,[0,1]),
+            hot_spot(board,[r*9+c for r in range(3) for c in range(3)]),
+            lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)]),
+            None]
+        self.count = 0
+    def configuration(self):
+        return {'version':self.version,'status':'test fixtures only'}
+    def draw(self):
+        bonus=self.bonuses[self.count%len(self.bonuses)]
+        self.count+=1
+        symbols=list(symbol_layout())
+        if bonus:
+            i=symbols.index(bonus.bonus)
+            symbols[0],symbols[i]=symbols[i],symbols[0]
+        return (WheelResult(1,bonus.bonus) if bonus else WheelResult(),bonus,
+                [(name,2 if i==1 else 1) for i,name in enumerate(symbols)])
+
+
+CHECKS = r"""
+(async()=>{
+ const checks=[],errors=[];
+ window.addEventListener('error',e=>errors.push(e.message));
+ window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
+ const assert=(v,name)=>{if(!v)throw Error(name);checks.push(name);};
+ const until=async predicate=>{for(let i=0;i<150;i++){if(predicate())return;await new Promise(r=>setTimeout(r,40));}throw Error('UI timeout');};
+ const click=async(id,predicate)=>{document.getElementById(id).click();await until(()=>!busy&&predicate());};
+ try{
+  await until(()=>state&&!busy);
+  await click('new-game',()=>state.active);
+  assert(document.getElementById('wager').textContent.includes('610'),'full cover costs 610');
+  await click('spin',()=>state.last_round?.sequence===1);
+  assert(document.querySelectorAll('#stage .battery').length===10,'Battery renders all ten cells');
+  assert(state.last_round.payout===200,'Battery Double pays exactly once');
+  await click('spin',()=>state.last_round?.sequence===2);
+  assert(document.querySelectorAll('#stage .reel').length===3,'Monster renders three reels');
+  assert(state.last_round.payout===1500,'Monster payout reconciles');
+  await click('spin',()=>state.last_round?.sequence===3);
+  assert(!!document.querySelector('#stage canvas'),'Fireball canvas renders');
+  assert(document.querySelector('#stage .event-log').textContent.includes('Double'),'Fireball rethrow visible');
+  assert(state.last_round.payout===200,'Fireball Double not paid as a standalone award');
+  await click('spin',()=>!!state.pending);
+  assert(document.querySelectorAll('#stage [data-choice]').length===108,'Hot Spot has 108 hidden choices');
+  assert(!('options' in state.pending),'pending response contains no final answers');
+  assert(document.getElementById('spin').disabled&&document.getElementById('new-game').disabled,'pending locks wager and new game');
+  document.querySelector('#stage [data-choice="10"]').click();await until(()=>!busy&&!state.pending);
+  assert(document.querySelectorAll('#stage .double').length===9,'Hot Spot shows exactly nine doubled cells');
+  assert(state.last_round.payout===4000,'Hot Spot chosen cell settles');
+  await click('spin',()=>!!state.pending);
+  assert(document.querySelectorAll('#stage [data-choice]').length===3,'Storm has three hidden choices');
+  document.querySelector('#stage [data-choice="2"]').click();await until(()=>!busy&&!state.pending);
+  assert(document.querySelectorAll('#stage .offer').length===3,'Storm reveals all offers');
+  assert(document.querySelector('#stage .formula').textContent.includes('100'),'Storm formula visible');
+  assert(state.last_round.payout===8000,'Storm merges original and Chaser stakes');
+  await click('spin',()=>state.last_round?.sequence===6);
+  assert(document.getElementById('stage').textContent.includes('差評'),'Leaf replaced by thumbs down');
+  const balance=state.balance;
+  for(let n=7;n<=11;n++)await click('skip',()=>state.last_round?.sequence===n);
+  assert(state.balance===balance&&state.last_round.skipped,'skips reveal results without money movement');
+  assert(document.getElementById('skip').disabled,'sixth consecutive skip disabled');
+  await click('history-tab',()=>!!historyData);
+  assert(historyData.summary.paid_rounds===6&&historyData.summary.skipped_rounds===5,'statistics exclude skip wagers');
+  assert(document.querySelectorAll('#balance-chart svg').length===1,'balance chart renders');
+  document.querySelector('[data-round="4"]').click();await until(()=>!busy&&document.getElementById('detail-title').textContent.startsWith('#4'));
+  assert(document.querySelectorAll('#detail-stage .hot-board button').length===108,'archive reconstructs complete board');
+  const filter=document.getElementById('kind-filter');filter.value='skipped';filter.dispatchEvent(new Event('change'));
+  await until(()=>!busy&&historyData.filtered_rounds===5);
+  assert(document.querySelectorAll('#history-rows tr').length===5,'skip filter correct');
+  await click('new-game',()=>state.balance==='10000'&&!state.last_round);
+  assert(document.getElementById('history-view').hidden,'new game returns to play');
+  const large=document.getElementById('n-1');large.value='9007199254740993';large.dispatchEvent(new Event('input'));
+  assert(document.getElementById('wager').textContent.includes('180,143,985,094,820,450'),'BigInt wager remains exact');
+  await click('spin',()=>!document.getElementById('toast').hidden);
+  assert(state.balance==='10000'&&!state.last_round,'unaffordable large bet does not generate or debit');
+  const resources=performance.getEntriesByType('resource').map(r=>r.name);
+  assert(resources.every(url=>url.startsWith(location.origin+'/')),'all UI resources local');
+  assert(errors.length===0,'no JavaScript errors or unhandled rejections');
+  window.__desktopCheck={ok:true,checks,errors};
+ }catch(e){window.__desktopCheck={ok:false,checks,errors,error:String(e)};}
+})();
+"""
+
+
+def main():
+    import webview
+    result={}
+    with tempfile.TemporaryDirectory(prefix='lightningstorm-desktop-') as directory:
+        api=GameAPI(directory,model=Fixtures(),seed=42)
+        window=webview.create_window('Lightning Storm · UI Smoke',str(UI/'index.html'),js_api=api,
+                                    width=1440,height=960,min_size=(1050,740),background_color='#0b1017')
+        def check():
+            try:
+                for _ in range(200):
+                    if window.evaluate_js("typeof state !== 'undefined' && state !== null"):
+                        break
+                    time.sleep(.1)
+                window.evaluate_js(CHECKS)
+                for _ in range(600):
+                    receipt=window.evaluate_js('window.__desktopCheck || null')
+                    if receipt:
+                        result.update(receipt)
+                        break
+                    time.sleep(.1)
+                else:
+                    result.update(ok=False,error='Desktop check timeout')
+                if result.get('ok'):
+                    window.resize(1050,740)
+                    time.sleep(.3)
+                    fits=window.evaluate_js('document.documentElement.scrollWidth <= innerWidth')
+                    result['checks'].append('1050 x 740 window has no horizontal overflow' if fits else 'horizontal overflow')
+                    result['ok']=bool(fits)
+            except Exception as exc:
+                result.update(ok=False,error=str(exc))
+            finally:
+                api._close()
+                window.destroy()
+        webview.start(check,gui='edgechromium',private_mode=True)
+    result['checked_at_utc']=datetime.now(timezone.utc).isoformat()
+    result['renderer']='Windows EdgeChromium / pywebview 6.2.1'
+    (Path(__file__).resolve().parents[1]/'docs/DESKTOP_CHECK.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
+    print(json.dumps(result,indent=2))
+    if not result.get('ok'):
+        raise SystemExit(1)
+
+
+if __name__=='__main__':
+    main()
