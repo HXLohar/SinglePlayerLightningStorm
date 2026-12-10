@@ -219,8 +219,9 @@ def main():
             raise ValueError(f"Snapshot checksum mismatch: {entry['path']}")
     mirror = json.loads((args.raw/'casinodrop-history.json').read_text(encoding='utf-8-sig'))
     upstream = []
-    for path in sorted(args.raw.glob('casinoscores-*.json')):
-        upstream.extend(json.loads(path.read_text(encoding='utf-8-sig')))
+    for entry in manifest['sources']:
+        if entry['path'].startswith('casinoscores-'):
+            upstream.extend(json.loads((args.raw/entry['path']).read_text(encoding='utf-8-sig')))
     metrics = analyze(mirror, upstream)
     if metrics['rounds'] < 5000:
         raise ValueError('Research minimum of 5,000 unique rounds not met')
