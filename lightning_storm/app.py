@@ -9,6 +9,7 @@ from threading import RLock
 from .core import BASE_BETS, Bets, ResolvedRound, Session, canonical, integer, read_session
 from .model import ApproximateModel
 from .statistics import round_preview, summarize
+from .bonuses import symbol_layout
 
 UI = Path(__file__).with_name('ui')
 
@@ -51,6 +52,7 @@ class GameAPI:
         self._directory.mkdir(parents=True, exist_ok=True)
         self._model = model or ApproximateModel(seed=seed)
         self._choices = Random(seed)
+        self._features = tuple(self._model.symbols) if hasattr(self._model, 'symbols') else symbol_layout(rng=self._choices)
         self._lock = RLock()
         self._session = None
         self._pending = None
@@ -62,6 +64,7 @@ class GameAPI:
         if self._pending:
             p = self._pending
             pending = {'id': p['id'], 'wheel': asdict(p['wheel']), 'assignments': p['assignments'],
+                       'sector': p['sector'],
                        'choice_count': len(p['bonus'].options), 'total_bet': p['bets'].cost,
                        'effective_stake': p['bets'].effective_stake(p['wheel'])}
         return {'state': {'active': self._session is not None, 'pending': pending,
@@ -69,6 +72,7 @@ class GameAPI:
                           'save_name': self._session.path.name if self._session else None,
                           'can_skip': bool(self._session and not pending and self._session.can_skip()),
                           'base_bets': BASE_BETS, 'last_round': self._last,
+                          'wheel_features': self._features,
                           'model_version': self._model.version}}
 
     @bridge
@@ -108,6 +112,7 @@ class GameAPI:
         self._requests[request_id] = {'signature': signature}
         self._pending = {'id': request_id, 'bets': bets, 'skipped': skipped, 'wheel': wheel,
                          'bonus': bonus, 'assignments': assignments,
+                         'sector': 2*(wheel.number-1) if wheel.number else self._choices.randrange(19)*2+1,
                          'fallback_choice': self._choices.randrange(len(bonus.options)) if bonus else None}
         if not bonus or skipped or not bets.effective_stake(wheel) or len(bonus.options) == 1:
             self._finish(None if not bonus or len(bonus.options) > 1 else 0)
@@ -118,6 +123,7 @@ class GameAPI:
         bonus = p['bonus']
         result = bonus.resolved(p['wheel'], choice) if bonus else ResolvedRound(p['wheel'])
         result.details['wheel_assignments'] = p['assignments']
+        result.details['wheel_sector'] = p['sector']
         result.details['automatic_choice_on_close'] = automatic
         if not self._last:
             result.details['model_configuration'] = self._model.configuration()

@@ -83,6 +83,21 @@ class AppTests(unittest.TestCase):
         self.assertEqual(r['payout_base_units'],400)
         self.assertEqual(transport({'balance':10**25})['balance'],str(10**25))
 
+    def test_sector_matches_number_and_features_survive_new_session(self):
+        initial = self.api.get_state()['state']['wheel_features']
+        self.api.start_round('one',self.bets)
+        self.assertEqual(self.api.get_state()['state']['pending']['sector'],0)
+        record = self.api.choose('one',0)['state']['last_round']
+        self.assertEqual(record['payload']['result']['details']['wheel_sector'],0)
+        self.api.new_game()
+        self.assertEqual(self.api.get_state()['state']['wheel_features'],initial)
+
+    def test_leaf_sector_is_one_of_nineteen_leaf_positions(self):
+        self.model.bonus=None
+        for i in range(10):
+            r=self.api.start_round(str(i),self.bets,True if i%2==0 else False)['state']['last_round']
+            self.assertIn(r['payload']['result']['details']['wheel_sector'],range(1,39,2))
+
 
 if __name__=='__main__':
     unittest.main()

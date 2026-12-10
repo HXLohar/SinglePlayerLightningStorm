@@ -7,6 +7,8 @@ import unittest
 from lightning_storm.app import GameAPI
 from lightning_storm.core import Bets, ResolvedRound, Session, WheelResult, read_session
 from lightning_storm.statistics import summarize
+from lightning_storm.statistics import alternate_timelines, decimal_points
+from fractions import Fraction
 from test_app import FixedModel
 
 
@@ -62,6 +64,51 @@ class StatisticsTests(unittest.TestCase):
         self.assertIsNone(result['gross_return'])
         self.assertEqual(result['net'],'0')
         self.assertEqual(len(result['balance_series']),1)
+
+    def test_alternates_keep_fractional_mean_until_display_rounding(self):
+        with tempfile.TemporaryDirectory() as directory, Session(directory) as session:
+            for i in range(2):
+                session.record_round(str(i),Bets.from_numbers({1:1}),ResolvedRound(WheelResult(1,'StormBonus'),1,{'options':[1,2,2]}))
+            result=alternate_timelines(read_session(session.path))
+        self.assertEqual([p['balance'] for p in result['series']['mean']],['10000.00','10013.33','10026.67'])
+        self.assertEqual(result['series']['best'][-1]['balance'],'10040.00')
+        self.assertEqual(result['series']['worst'][-1]['balance'],'10000.00')
+        self.assertEqual((result['y_min'],result['y_max']),('0.00','12000.00'))
+        self.assertEqual(decimal_points(Fraction(-1,8)),'-0.13')
+        self.assertEqual(decimal_points(Fraction(10**30)+Fraction(1,3)),str(10**30)+'.33')
+
+    def test_alternates_use_effective_chasers_skip_and_keep_other_bonuses(self):
+        with tempfile.TemporaryDirectory() as directory, Session(directory) as session:
+            bets=Bets.from_numbers({1:2},storm_chaser=2,x_chaser=1)
+            result=ResolvedRound(WheelResult(1,'StormBonus',2),9,{'options':[3,6,9]})
+            session.record_round('storm',bets,result)
+            session.record_round('skip',bets,result,skipped=True)
+            session.record_round('fire',Bets.from_numbers({1:1}),ResolvedRound(WheelResult(1,'Fireball'),5))
+            report=alternate_timelines(read_session(session.path))
+        self.assertEqual([p['balance'] for p in report['series']['mean']],['10000.00','10296.00','10296.00','10376.00'])
+        self.assertEqual(report['series']['best'][-1]['balance'],'10676.00')
+        self.assertEqual(report['series']['worst'][-1]['balance'],'10076.00')
+
+    def test_negative_hypothetical_continues_and_axis_uses_highest_line(self):
+        with tempfile.TemporaryDirectory() as directory, Session(directory) as session:
+            for i in range(20):
+                session.record_round(str(i),Bets.full(),ResolvedRound(WheelResult(1,'HotSpot'),1000,{'options':[1,1000]}))
+            report=alternate_timelines(read_session(session.path))
+        self.assertEqual(report['series']['worst'][-1]['balance'],'-1800.00')
+        self.assertEqual(report['y_max'],'417690.00')
+
+    def test_legacy_missing_options_retain_real_payout_and_flag_gap(self):
+        with tempfile.TemporaryDirectory() as directory, Session(directory) as session:
+            session.record_round('old',Bets.from_numbers({1:1}),ResolvedRound(WheelResult(1,'HotSpot'),100))
+            report=alternate_timelines(read_session(session.path))
+        self.assertEqual(report['missing_option_rounds'],[1])
+        self.assertEqual(report['series']['mean'][-1]['balance'],'11980.00')
+
+    def test_axis_contains_hypothetical_peak_above_actual_peak(self):
+        with tempfile.TemporaryDirectory() as directory, Session(directory) as session:
+            session.record_round('low',Bets.from_numbers({1:1}),ResolvedRound(WheelResult(1,'HotSpot'),1,{'options':[1,1000]}))
+            report=alternate_timelines(read_session(session.path))
+        self.assertEqual(report['y_max'],'31479.00')
 
 
 if __name__=='__main__':

@@ -120,7 +120,7 @@ class ApproximateModel:
             self.targets[name] = fmean(fmean(o[1] for o in r['bonus']['o']) if name == 'StormBonus' else r['payout'] for r in sample)
         fingerprint = canonical({'sources': manifest['sources'], 'reference': self.reference,
                                  'physics': self.physics, 'split': metrics['split_utc']})
-        self.version = 'approx-v3-empirical-battery-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
+        self.version = 'approx-v4-fixed-features-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
         self.split = metrics['split_utc']
         numbered = [r for r in self.training if r['outcome'] != 'Leaf']
         boosted = [r for r in numbered if r['boost']]
@@ -158,6 +158,7 @@ class ApproximateModel:
         self.monster_weights = tilt_weights([monster_mash(r).options[0] for r in self.monsters], self.targets['MonsterMash'])
         self._prepare_storm()
         self._prepare_fireball()
+        self.symbols = symbol_layout(rng=self.rng)
 
     def _prepare_storm(self):
         rows = [r for r in self.training if r['outcome'] == 'StormBonus' and not r['boost']]
@@ -310,7 +311,7 @@ class ApproximateModel:
         raise ValueError('Unknown bonus')
 
     def draw(self):
-        symbols = symbol_layout(rng=self.rng)
+        symbols = self.symbols
         count = self._pick(self.boost_counts, self.boost_count_weights)
         available = list(range(20))
         boosted = set()
@@ -327,6 +328,7 @@ class ApproximateModel:
         return {'version': self.version, 'status': 'explicit approximate model, not provider-certified',
                 'payout_policy': 'effective stake times final multiplier; no separate return of stake, user confirmed',
                 'training_before_utc': self.split, 'symbol_counts': SYMBOL_COUNTS,
+                'feature_layout': self.symbols, 'feature_layout_policy': 'sampled once when the model starts; unchanged across rounds and new sessions in this process',
                 'training_no_boost_ev_targets': self.targets,
                 'boost_count_distribution': dict(zip(map(str, self.boost_counts), self.boost_count_weights)),
                 'boost_count_policy': 'maximum entropy on assumed support 2..5 matching observed winning-slot mean; not observed counts',

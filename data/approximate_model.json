@@ -1,5 +1,5 @@
 {
-  "version": "approx-v3-empirical-battery-4733dd3d035a",
+  "version": "approx-v4-fixed-features-4733dd3d035a",
   "status": "explicit approximate model, not provider-certified",
   "payout_policy": "effective stake times final multiplier; no separate return of stake, user confirmed",
   "training_before_utc": "2026-12-09T00:00:00+00:00",
@@ -11,6 +11,29 @@
     "HotSpot": 4,
     "StormBonus": 1
   },
+  "feature_layout": [
+    "Fireball",
+    "BatteryCharger",
+    "HotSpot",
+    "BatteryCharger",
+    "HotSpot",
+    "Fireball",
+    "MonsterMash",
+    "Fireball",
+    "BatteryCharger",
+    "BatteryCharger",
+    "Fireball",
+    "BatteryCharger",
+    "MonsterMash",
+    "BatteryCharger",
+    "MonsterMash",
+    "MonsterMash",
+    "StormBonus",
+    "HotSpot",
+    "MonsterMash",
+    "HotSpot"
+  ],
+  "feature_layout_policy": "sampled once when the model starts; unchanged across rounds and new sessions in this process",
   "training_no_boost_ev_targets": {
     "BatteryCharger": 21.161231884057973,
     "MonsterMash": 18.89278350515464,

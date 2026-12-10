@@ -1,5 +1,38 @@
 """Session statistics derived only from the immutable completed-round ledger."""
 from collections import Counter
+from fractions import Fraction
+
+
+def decimal_points(value):
+    """Round rational points to cents (half away from zero), without float loss."""
+    value = Fraction(value)*100
+    cents = (abs(value.numerator)*2+value.denominator)//(2*value.denominator)
+    return ('-' if value < 0 and cents else '')+f'{cents//100}.{cents%100:02d}'
+
+
+def alternate_timelines(archive):
+    balances = {key:Fraction(archive['session']['starting_balance']) for key in ('best','mean','worst')}
+    series = {key:[{'sequence':0,'balance':decimal_points(value),'skipped':False}] for key,value in balances.items()}
+    highest = Fraction(archive['session']['starting_balance'])
+    incomplete = []
+    for record in archive['rounds']:
+        result = record['payload']['result']
+        alternate = result['wheel']['bonus'] in ('HotSpot','StormBonus') and not record['skipped'] and record['effective_stake'] > 0
+        options = result['details'].get('options')
+        if alternate and not options:
+            incomplete.append(record['sequence'])
+        multipliers = {'best':max(options),'mean':Fraction(sum(options),len(options)),'worst':min(options)} if alternate and options else None
+        for key in balances:
+            payout = record['effective_stake']*multipliers[key] if multipliers else record['payout']
+            if not record['skipped']:
+                balances[key] += payout-record['total_bet']
+            highest = max(highest,balances[key],record['balance_after'])
+            series[key].append({'sequence':record['sequence'],'balance':decimal_points(balances[key]),'skipped':record['skipped']})
+    top = max(Fraction(12000),highest*Fraction(105,100))
+    top_cents = -(-top.numerator*100//top.denominator)
+    return {'series':series, 'missing_option_rounds':incomplete,
+            'y_min':'0.00','y_max':decimal_points(Fraction(top_cents,100)),
+            'policy':'same actual wagers, skips and wheel outcomes; replace HotSpot/Storm payout only; continue even if hypothetical balance is negative; round display only'}
 
 
 def summarize(archive):
@@ -26,7 +59,8 @@ def summarize(archive):
             'starting_balance':str(session['starting_balance']), 'ending_balance':str(session['balance']),
             'gross_return':payout/wager if wager else None,
             'max_drawdown':str(drawdown), 'peak_balance':str(peak),
-            'symbols':dict(symbols), 'boosts':dict(boosts), 'balance_series':series}
+            'symbols':dict(symbols), 'boosts':dict(boosts), 'balance_series':series,
+            'counterfactual':alternate_timelines(archive)}
 
 
 def round_preview(record):

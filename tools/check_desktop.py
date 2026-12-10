@@ -10,7 +10,7 @@ import tempfile
 import time
 
 from lightning_storm.app import GameAPI, UI
-from lightning_storm.bonuses import battery_charger, fireball, hot_spot, lightning_storm, monster_mash, symbol_layout
+from lightning_storm.bonuses import battery_charger, fireball, hot_spot, lightning_storm, monster_mash
 from lightning_storm.core import WheelResult
 
 
@@ -27,17 +27,14 @@ class Fixtures:
             lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)]),
             None]
         self.count = 0
+        self.symbols = ('BatteryCharger',)*6+('MonsterMash',)*5+('Fireball',)*4+('HotSpot',)*4+('StormBonus',)
     def configuration(self):
         return {'version':self.version,'status':'test fixtures only'}
     def draw(self):
         bonus=self.bonuses[self.count%len(self.bonuses)]
         self.count+=1
-        symbols=list(symbol_layout())
-        if bonus:
-            i=symbols.index(bonus.bonus)
-            symbols[0],symbols[i]=symbols[i],symbols[0]
-        return (WheelResult(1,bonus.bonus) if bonus else WheelResult(),bonus,
-                [(name,2 if i==1 else 1) for i,name in enumerate(symbols)])
+        return (WheelResult(self.symbols.index(bonus.bonus)+1,bonus.bonus) if bonus else WheelResult(),bonus,
+                [(name,2 if i==1 else 1) for i,name in enumerate(self.symbols)])
 
 
 CHECKS = r"""
@@ -51,10 +48,22 @@ CHECKS = r"""
  try{
   await until(()=>state&&!busy);
   await click('new-game',()=>state.active);
+  const fixedLayout=JSON.stringify(state.wheel_features);
+  document.getElementById('chip-picker').click();assert(document.getElementById('chip-dialog').open,'chip picker opens a modal');
+  document.querySelector('[data-chip="40"]').click();assert(!document.getElementById('chip-dialog').open&&chipValue===40,'select chip and close modal');
+  document.querySelector('[data-bet="0"]').click();assert(chipBets[0]===60n,'mixed chip values accumulate without repricing old bets');
+  document.getElementById('clear-bets').click();document.getElementById('odd-bets').click();
+  assert(chipBets.slice(0,20).every((v,i)=>v===(i%2===0?40n:0n)),'odd shortcut places one current chip on each odd number');
+  document.getElementById('even-bets').click();assert(chipBets.slice(0,20).every(v=>v===40n),'even shortcut fills even numbers');
+  document.querySelector('[data-remove="0"]').click();assert(chipBets[0]===0n&&document.querySelector('[data-remove="0"]').hidden,'red x removes the whole position');
+  document.getElementById('chip-picker').click();document.querySelector('[data-chip="20"]').click();document.getElementById('full-cover').click();
   assert(document.getElementById('wager').textContent.includes('610'),'full cover costs 610');
   await click('spin',()=>state.last_round?.sequence===1);
   assert(document.querySelectorAll('#stage .battery').length===10,'Battery renders all ten cells');
   assert(state.last_round.payout===200,'Battery Double pays exactly once');
+  assert(lastAnimation.boost_ms>=490&&lastAnimation.turns>=3&&lastAnimation.turns<4,'boost reshuffle lasts half a second and wheel turns three to four times');
+  assert(Math.abs(lastAnimation.duration_ms/lastAnimation.turns-400)<.001,'rotation speed is 0.4 seconds per turn');
+  assert(lastAnimation.sector===state.last_round.payload.result.details.wheel_sector,'animation lands on saved outcome');
   await click('spin',()=>state.last_round?.sequence===2);
   assert(document.querySelectorAll('#stage .reel').length===3,'Monster renders three reels');
   assert(state.last_round.payout===1500,'Monster payout reconciles');
@@ -80,10 +89,14 @@ CHECKS = r"""
   const balance=state.balance;
   for(let n=7;n<=11;n++)await click('skip',()=>state.last_round?.sequence===n);
   assert(state.balance===balance&&state.last_round.skipped,'skips reveal results without money movement');
+  assert(JSON.stringify(state.wheel_features)===fixedLayout,'feature positions stay fixed across spins');
   assert(document.getElementById('skip').disabled,'sixth consecutive skip disabled');
   await click('history-tab',()=>!!historyData);
   assert(historyData.summary.paid_rounds===6&&historyData.summary.skipped_rounds===5,'statistics exclude skip wagers');
   assert(document.querySelectorAll('#balance-chart svg').length===1,'balance chart renders');
+  assert(document.querySelectorAll('#balance-chart [stroke-dasharray="7 5"]').length===3,'three dashed hypothetical timelines render');
+  assert(document.querySelector('#balance-chart svg').dataset.yMin==='0','chart y axis starts at zero');
+  assert(Number(document.querySelector('#balance-chart svg').dataset.yMax)>=12000,'chart top is at least 12000');
   document.querySelector('[data-round="4"]').click();await until(()=>!busy&&document.getElementById('detail-title').textContent.startsWith('#4'));
   assert(document.querySelectorAll('#detail-stage .hot-board button').length===108,'archive reconstructs complete board');
   const filter=document.getElementById('kind-filter');filter.value='skipped';filter.dispatchEvent(new Event('change'));
@@ -91,10 +104,16 @@ CHECKS = r"""
   assert(document.querySelectorAll('#history-rows tr').length===5,'skip filter correct');
   await click('new-game',()=>state.balance==='10000'&&!state.last_round);
   assert(document.getElementById('history-view').hidden,'new game returns to play');
-  const large=document.getElementById('n-1');large.value='9007199254740993';large.dispatchEvent(new Event('input'));
+  assert(JSON.stringify(state.wheel_features)===fixedLayout,'new sessions do not reshuffle feature positions');
+  chipBets[0]=9007199254740993n*20n;updateWager();
   assert(document.getElementById('wager').textContent.includes('180,143,985,094,820,450'),'BigInt wager remains exact');
   await click('spin',()=>!document.getElementById('toast').hidden);
   assert(state.balance==='10000'&&!state.last_round,'unaffordable large bet does not generate or debit');
+  document.getElementById('full-cover').click();
+  const realAnimation=animateWheel;animateWheel=async()=>{throw Error('simulated interruption');};
+  try{await click('spin',()=>state.last_round?.sequence===1);}finally{animateWheel=realAnimation;}
+  assert(document.getElementById('stage').textContent.includes('差評'),'interrupted animation still reveals the locked round');
+  assert(state.balance==='9390','interrupted animation does not charge twice or lose settlement');
   const resources=performance.getEntriesByType('resource').map(r=>r.name);
   assert(resources.every(url=>url.startsWith(location.origin+'/')),'all UI resources local');
   assert(errors.length===0,'no JavaScript errors or unhandled rejections');
