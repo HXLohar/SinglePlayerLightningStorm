@@ -19,4 +19,7 @@ for(const file of ['app.js','presentations.js','index.html']){
   for(const key of keys){assert.ok(context.catalog[key],file+': '+key);checks++;}
 }
 for(const locale of context.localeList){context.selectLocale(locale);assert.ok(context.translate('youWon',{amount:'1,234'}).includes('1,234'));assert.ok(!context.translate('rtp',{numbers:'95.13',storm:'95.12',x:'95.13',full:'95.1291'}).includes('{'));checks++;}
-console.log(`${checks} localization catalog checks passed.`);
+const keySource=fs.readFileSync(path.join(root,'app.js'),'utf8').split('\n').find(line=>line.includes("document.addEventListener('keydown',")).trim();
+const keyHandler=vm.runInNewContext('('+keySource.slice("document.addEventListener('keydown',".length,-2)+')');
+for(const modifier of ['ctrlKey','altKey','metaKey','shiftKey','isComposing']){assert.doesNotThrow(()=>keyHandler({code:'Space',repeat:false,[modifier]:true}),modifier+' must not start a round');checks++;}
+console.log(`${checks} localization and keyboard safety checks passed.`);

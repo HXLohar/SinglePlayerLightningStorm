@@ -51,6 +51,7 @@ CHECKS = r"""
  const assert=(v,name)=>{if(!v)throw Error(name);checks.push(name);};
  const until=async predicate=>{for(let i=0;i<450;i++){if(predicate())return;await new Promise(r=>setTimeout(r,40));}throw Error('UI timeout');};
  const changeLanguage=async locale=>{document.getElementById('language-picker').click();if(!document.getElementById('language-dialog').open)throw Error('language dialog did not open');document.querySelector('[data-language="'+locale+'"]').click();await until(()=>!busy&&language===locale&&!document.getElementById('language-dialog').open);};
+ const checkBonusFit=()=>{fitBonus();const stage=document.getElementById('stage'),box=stage.getBoundingClientRect(),body=stage.querySelector('.bonus-body');assert(box.top>=10&&box.bottom<=innerHeight-10&&box.left>=10&&box.right<=innerWidth-10,'Bonus fully fits the viewport: '+stage.dataset.bonus);assert(body.scrollHeight<=body.clientHeight+1&&body.scrollWidth<=body.clientWidth+1,'Bonus body has no internal scrolling: '+stage.dataset.bonus);};
  const click=async(id,predicate)=>{document.getElementById(id).click();await until(()=>!busy&&predicate());};
  try{
   await until(()=>state&&!busy);
@@ -65,7 +66,16 @@ CHECKS = r"""
   assert(document.getElementById('stage').children.length===0&&!document.getElementById('feature-legend'),'duplicate result panel and bottom legend removed');
   const largeWheel=document.querySelector('.wheel-shell').getBoundingClientRect();assert(largeWheel.width>450,'wheel enlarged beyond the old 350 pixel cap');
   await showHistory();assert(document.getElementById('history-view').hidden,'empty new game cannot open statistics');
-  assert(document.getElementById('model-rtp').textContent.includes('95.13%'),'rules show the calibrated model RTP');
+  assert(state.model_rtp.numbers===.9513,'calibrated model RTP still supplied by the backend');
+  assert(document.querySelector('.arena-label').hidden&&document.getElementById('round-tag').hidden,'middle section title and round tag removed from view');
+  assert(!document.querySelector('#chip-picker').textContent.includes('▾'),'chip picker has no down arrow');
+  assert(!document.querySelector('.results details'),'result sidebar has no raw details or rules section');
+  assert(document.getElementById('spin').closest('.results')&&document.getElementById('skip').closest('.results'),'round controls live below the right result panel');
+  const startBox=document.getElementById('spin').getBoundingClientRect(),skipBox=document.getElementById('skip').getBoundingClientRect();assert(Math.abs(startBox.width-startBox.height)<1&&Math.abs(skipBox.width-skipBox.height)<1,'start and skip buttons are square');
+  const chasers=[...document.querySelectorAll('#chaser-bets .chaser')].map(node=>node.getBoundingClientRect());
+  assert(Math.abs(chasers[0].top-chasers[1].top)<1&&Math.abs(chasers[0].width-chasers[1].width)<1&&Math.abs(chasers[0].height-chasers[1].height)<1,'Chasers share one row with equal dimensions');
+  assert(!document.querySelector('#chaser-bets small'),'Chaser helper text removed');
+  assert([...document.querySelectorAll('.chaser-target')].every(button=>button.querySelector('strong').getBoundingClientRect().top>=button.querySelector('.name').getBoundingClientRect().bottom),'Chaser amounts appear below their names');
   const fixedLayout=JSON.stringify(state.wheel_features);
   const initialNumbers=JSON.stringify(state.wheel_numbers);
   document.getElementById('chip-picker').click();assert(document.getElementById('chip-dialog').open,'chip picker opens a modal');
@@ -77,11 +87,12 @@ CHECKS = r"""
   document.querySelector('[data-remove="0"]').click();assert(chipBets[0]===0n&&document.querySelector('[data-remove="0"]').hidden,'red x removes the whole position');
   document.getElementById('chip-picker').click();document.querySelector('[data-chip="20"]').click();document.getElementById('full-cover').click();
   assert(document.getElementById('wager').textContent.includes('610'),'full cover costs 610');
-  document.getElementById('spin').click();await until(()=>state.pending?.phase==='wheel');
+  document.dispatchEvent(new KeyboardEvent('keydown',{code:'Enter',bubbles:true,cancelable:true}));await until(()=>state.pending?.phase==='wheel');
   assert(state.balance==='9390'&&document.getElementById('balance').textContent==='9,390','wager deducted and displayed before wheel animation');
   await until(()=>!busy&&state.last_round?.sequence===1);
   assert(document.querySelectorAll('#stage .battery').length===10,'Battery renders all ten cells');
-  assert(state.last_round.payout===200,'Battery Double pays exactly once');
+  assert(state.last_round.payout===200,'Battery Double pays exactly once');checkBonusFit();
+  assert(state.completed_rounds===1,'Enter starts exactly one round');
   assert(lastFeaturePresentation.decisions.length===3&&lastFeaturePresentation.duration_ms>=1890,'Battery spins half a second with 0.2 second gaps');
   assert(document.querySelectorAll('#stage .battery-wheel-sector.green').length===2&&document.querySelectorAll('#stage .battery-wheel-sector.red').length===6,'Battery wheel has two green and six red slices');
   assert(lastFeaturePresentation.sectors[0]!==0&&lastFeaturePresentation.sectors.slice(1).every(v=>v===0||v===4),'Battery wheel lands on saved red and green decisions');
@@ -97,17 +108,18 @@ CHECKS = r"""
   assert(lastAnimation.bonus_ms>=490&&lastAnimation.pause_ms>=190&&lastAnimation.boost_ms>=490&&lastAnimation.turns>=3&&lastAnimation.turns<4,'boost reshuffle lasts half a second and wheel turns three to four times');
   assert(Math.abs(lastAnimation.duration_ms/lastAnimation.turns-400)<.001,'rotation speed is 0.4 seconds per turn');
   assert(lastAnimation.sector===state.last_round.payload.result.details.wheel_sector,'animation lands on saved outcome');
-  await click('spin',()=>state.last_round?.sequence===2);
+  document.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true}));assert(!document.getElementById('stage').classList.contains('feature-overlay'),'Space first closes the completed Bonus');
+  document.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',bubbles:true,cancelable:true}));document.dispatchEvent(new KeyboardEvent('keydown',{code:'Space',repeat:true,bubbles:true,cancelable:true}));await until(()=>!busy&&state.last_round?.sequence===2);assert(state.completed_rounds===2,'Space starts one round and ignores held-key repeats');
   assert(document.querySelectorAll('#stage .reel').length===3,'Monster renders three reels');
-  assert(state.last_round.payout===640,'Monster +12 x2 +4 pays 32x');
+  assert(state.last_round.payout===640,'Monster +12 x2 +4 pays 32x');checkBonusFit();
   assert(lastFeaturePresentation.settled.join(',')==='0,1,2'&&lastFeaturePresentation.duration_ms>=890,'Monster settles one reel every 0.3 seconds');
   assert(document.querySelector('#stage .landed .multiplicative').textContent==='×2','Special shows a gold multiplier');
   assert(lastFeaturePresentation.strip_lengths.every(n=>n>16)&&document.querySelectorAll('#stage .virtual-strip').length===3,'Monster uses full virtual reel strips');
   await click('spin',()=>state.last_round?.sequence===3);
   assert(!!document.querySelector('#stage canvas'),'Fireball canvas renders');
-  assert(document.querySelector('#stage .event-log').textContent.includes('throw again'),'Fireball rethrow visible');
+  assert(document.querySelector('#stage .event-log').textContent.toLowerCase().includes('rethrows'),'Fireball rethrow visible');
   assert(!/pocket|landing/i.test(document.querySelector('#stage').textContent),'Fireball does not display the landing pocket');
-  assert(state.last_round.payout===200,'Fireball Double not paid as a standalone award');
+  assert(state.last_round.payout===200,'Fireball Double not paid as a standalone award');checkBonusFit();
   assert(lastFeaturePresentation.preview_visits===20&&lastFeaturePresentation.landings.length===2&&lastFeaturePresentation.duration_ms>=4400,'Fireball shows ten passing results per toss before landing');
   await click('spin',()=>!!state.pending);
   assert(document.querySelectorAll('#stage [data-choice]').length===108,'Hot Spot has 108 hidden choices');
@@ -122,7 +134,7 @@ CHECKS = r"""
   assert(document.querySelectorAll('#stage .double').length===9,'Hot Spot shows exactly nine doubled cells');
   assert(lastFeaturePresentation.revealed_values.join(',')==='6,200','Hot Spot reveals distinct values in ascending order');
   assert(valueColor(3,3,200)==='#2b7ce0'&&valueColor(200,3,200)==='#e7393f','Hot Spot colors interpolate from blue to red');
-  assert(state.last_round.payout===16000,'Hot Spot chosen cell settles with boost and X Chaser');
+  assert(state.last_round.payout===16000,'Hot Spot chosen cell settles with boost and X Chaser');checkBonusFit();
   assert(lastFeaturePresentation.reveal_times[1]-lastFeaturePresentation.reveal_times[0]>=290&&lastFeaturePresentation.double_time-lastFeaturePresentation.reveal_times.at(-1)>=990,'Hot Spot waits 0.3 seconds between groups and one second before x2');
   assert(document.querySelector('#stage .bonus-boost').textContent==='X2','boost shown in a large gold label');
   for(const locale of ['zh-Hans','zh-Hant','es','en']){await changeLanguage(locale);assert(document.querySelector('#stage .settlement-text').textContent.includes(t('youWon',{amount:'16,000'}))&&document.querySelector('#stage .bonus-title').textContent.includes(names.HotSpot),'Bonus results translated: '+locale);}
@@ -136,7 +148,7 @@ CHECKS = r"""
   document.querySelector('#stage [data-choice="2"]').click();await until(()=>!busy&&!state.pending);
   assert(document.querySelectorAll('#stage .offer').length===3,'Storm reveals all offers');
   assert(document.querySelector('#stage .formula').textContent.includes('100'),'Storm formula visible');
-  assert(state.last_round.payout===8000,'Storm merges original and Chaser stakes');
+  assert(state.last_round.payout===8000,'Storm merges original and Chaser stakes');checkBonusFit();
   assert(document.querySelectorAll('#stage [data-storm-cell]').length===8&&document.querySelector('#stage [data-storm-cell="0"]').textContent==='400×','Storm billboard has eight regulars with 400 at the top');
   assert([...document.querySelectorAll('#stage [data-storm-global]')].map(node=>node.textContent).join(',')==='×2,×3,×5','Storm globals occupy the bottom left of the billboard');
   assert(lastFeaturePresentation.strikes.join(',')==='300,30,200'&&lastFeaturePresentation.previews.every(visits=>visits.length===5),'Storm reveals strikes 1-3 with five previews and a sixth actual result');
@@ -152,12 +164,17 @@ CHECKS = r"""
   assert(document.querySelector('#stage .not-participating').textContent==='Not participating','skipped Bonus has a red nonparticipation label');
   assert(/30×.*300×: You did not participate/.test(document.querySelector('#stage .settlement-text').textContent),'unplayed Storm footer shows final multiplier range');
   assert(document.querySelectorAll('#recent-rounds .recent-round small').length>=2,'recent Hot Spot and Storm include means');
+  assert(document.querySelector('#recent-rounds .recent-entry').dataset.sequence==='11','newest recent round displayed on the left');
+  assert(!/PTS|#/.test(document.getElementById('recent-rounds').textContent),'recent cards contain no profit units or round numbers');
+  const skippedEntry=document.querySelector('#recent-rounds .recent-entry'),skipLabel=skippedEntry.querySelector('.recent-skip'),skipCard=skippedEntry.querySelector('.recent-round');assert(skipLabel&&skipLabel.getBoundingClientRect().top>=skipCard.getBoundingClientRect().bottom,'skipped label appears outside below the card border');
+  assert(getComputedStyle(skipLabel).color==='rgb(255, 218, 112)'&&getComputedStyle(skipCard.querySelector('b')).color==='rgb(255, 218, 112)','skipped recent round uses yellow text');
   assert(JSON.stringify(state.wheel_features)!==fixedLayout,'feature positions reshuffle across spins');
   const numbered=state.last_round.payload.result.details.wheel_assignments;
   assert(state.wheel_numbers.every((number,i)=>numbered[number-1][0]===state.wheel_features[i]),'number permutation preserves physical feature positions');
   assert(document.getElementById('skip').disabled,'sixth consecutive skip disabled');
   await click('history-tab',()=>!!historyData);
   assert(historyData.summary.paid_rounds===6&&historyData.summary.skipped_rounds===5,'statistics exclude skip wagers');
+  assert(getComputedStyle(document.body).overflowY!=='hidden','statistics can scroll after switching away from an open Bonus');
   assert(document.querySelectorAll('#balance-chart svg').length===1,'balance chart renders');
   for(const locale of ['zh-Hans','zh-Hant','es','en']){await changeLanguage(locale);assert(document.querySelector('#save-picker option:checked').textContent.includes(t('current'))&&document.querySelector('#stats-cards').textContent.includes(t('totalWager')),'statistics and save picker translated: '+locale);}
   assert(document.querySelectorAll('#balance-chart [stroke-dasharray="7 5"]').length===1&&!!document.querySelector('[data-timeline="mean"]'),'only mean timeline displayed by default');
@@ -195,6 +212,7 @@ CHECKS = r"""
     renderState((await api('complete_round',next.state.pending.id)).state);
   }
   assert(state.recent_rounds.length===12&&document.querySelectorAll('#recent-rounds .recent-round').length===12&&state.recent_rounds[0].sequence===2,'recent history keeps exactly the latest twelve rounds');
+  window.__bonusFitRecords=[];for(let sequence=2;sequence<=6;sequence++)window.__bonusFitRecords.push((await api('get_round',state.save_name,sequence)).record);
   const resources=performance.getEntriesByType('resource').map(r=>r.name);
   assert(resources.every(url=>url.startsWith(location.origin+'/')),'all UI resources local');
   assert(errors.length===0,'no JavaScript errors or unhandled rejections');
@@ -238,6 +256,10 @@ def main():
                         fits=window.evaluate_js("language="+json.dumps(locale)+";applyLanguage();document.documentElement.scrollWidth <= innerWidth")
                         result['checks'].append('1050 x 740 has no horizontal overflow: '+locale if fits else 'horizontal overflow: '+locale)
                         result['ok']=bool(fits) and result['ok']
+                        for record_index in range(5):
+                            fit=window.evaluate_js("renderBonus(window.__bonusFitRecords["+str(record_index)+"]);fitBonus();(()=>{const s=document.getElementById('stage'),r=s.getBoundingClientRect(),b=s.querySelector('.bonus-body');return r.top>=10&&r.bottom<=innerHeight-10&&b.scrollHeight<=b.clientHeight+1&&b.scrollWidth<=b.clientWidth+1;})()")
+                            result['checks'].append('minimum window Bonus fits without scrolling: '+locale+' #'+str(record_index+1) if fit else 'Bonus overflow: '+locale+' #'+str(record_index+1))
+                            result['ok']=bool(fit) and result['ok']
             except Exception as exc:
                 result.update(ok=False,error=str(exc))
             finally:

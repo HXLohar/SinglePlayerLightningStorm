@@ -23,19 +23,16 @@
   <main id="play-view">
     <section class="panel betting" aria-labelledby="bet-heading">
       <div class="section-head"><div><small data-i18n="placeBets">01 / PLACE YOUR BETS</small><h2 id="bet-heading" data-i18n="placeBets">配置下注</h2></div><span class="pill" data-i18n="freeChoice">自由選號</span></div>
-      <div class="bet-tools"><span><span data-i18n="chip">籌碼面額 </span><small data-i18n="chip">CHIP VALUE</small></span><button id="chip-picker" aria-haspopup="dialog"><span id="chip-value">20</span> <span>▾</span></button></div>
+      <div class="bet-tools"><span><span data-i18n="chip">籌碼面額 </span><small data-i18n="chip">CHIP VALUE</small></span><button id="chip-picker" aria-haspopup="dialog"><span id="chip-value">20</span></button></div>
       <div class="quick"><button id="full-cover" data-i18n="fullCover">全包</button><button id="odd-bets" data-i18n="odd">所有奇數</button><button id="even-bets" data-i18n="even">所有偶數</button><button id="clear-bets" data-i18n="clear">清空</button></div>
       <div id="number-bets" class="number-grid"></div>
-      <div class="chaser-title"><span data-i18n="chasers">CHASERS </span><span data-i18n="mergeStakes">命中時合併有效下注</span></div>
       <div id="chaser-bets"></div>
       <div class="wager"><span><span data-i18n="wager">本回合總下注</span><small id="wager-units">30.5 × base bet</small></span><strong id="wager">610<small> PTS</small></strong></div>
-      <button id="spin" class="primary" disabled><span data-i18n="spin">開始回合 →</span></button>
-      <button id="skip" class="skip" disabled data-i18n="skip">跳過本回合</button>
-      <p class="fine" id="skip-hint" data-i18n="skipHint">最多連跳 5 次；任意 20 回合最多跳過 10 次</p>
+
     </section>
     <div class="center-column">
     <section class="panel arena" aria-labelledby="arena-heading">
-      <div class="section-head arena-top"><div class="arena-label"><small data-i18n="stormLab">02 / THE STORM LAB</small><h2 id="arena-heading" data-i18n="waiting">等待下一場風暴</h2></div><section id="recent-panel" class="recent-panel" aria-labelledby="recent-heading"><small id="recent-heading" data-i18n="recent"></small><div id="recent-rounds" class="recent-rounds"></div></section><span id="round-tag" class="pill" data-i18n="ready">READY</span></div>
+      <div class="section-head arena-top"><div class="arena-label" hidden><small data-i18n="stormLab">02 / THE STORM LAB</small><h2 id="arena-heading" data-i18n="waiting">等待下一場風暴</h2></div><section id="recent-panel" class="recent-panel" aria-labelledby="recent-heading"><small id="recent-heading" data-i18n="recent"></small><div id="recent-rounds" class="recent-rounds"></div></section><span hidden id="round-tag" class="pill" data-i18n="ready">READY</span></div>
       <div class="wheel-shell"><div class="wheel-pointer" aria-hidden="true"></div><canvas id="roulette" width="1000" height="1000" role="img" data-i18n-aria="wheelLabel"></canvas><div class="wheel-hub"><span>ϟ</span><small>LIGHTNING</small><b>STORM</b></div></div>
       <p id="wheel-status" class="wheel-status" role="status" data-i18n="wheelHelp">每局依序重設 Bonus、配置 boost、旋轉</p>
       <div id="stage" class="stage"></div>
@@ -44,7 +41,8 @@
     <aside class="panel results" aria-labelledby="result-heading">
       <div class="section-head"><div><small data-i18n="result">03 / ROUND RESULT</small><h2 id="result-heading" data-i18n="result">回合結果</h2></div></div>
       <div id="result"><div class="empty"><span>—</span><p data-i18n="recordHint"></p></div></div>
-      <details class="rules"><summary data-i18n="rules">玩法與結算</summary><p data-i18n="rulesStakes">號碼注額＝累計籌碼面額。Storm Chaser 費用為有效注額 ×2.7，在當局 Storm 號碼代投；X Chaser 費用為有效注額 ×7.8，在當局每個 boost 號碼各代投。命中時與原注合併。</p><p data-i18n="rulesPayout">派彩＝有效注額 × 最終倍率，不另退本金。金額不封頂；Storm 倍率上限 20,000×，其餘 10,000×。Evo Leaf 不可下注。</p><p id="model-rtp" data-i18n="modelDescription">目前為歷史校準的近似模型，部分生成機率未公開。</p></details>
+      <div class="round-actions"><button id="spin" class="round-action primary" disabled aria-keyshortcuts="Space Enter"><span class="action-icon" aria-hidden="true">▶</span><span data-i18n="spin"></span><kbd data-i18n="startShortcut"></kbd></button><button id="skip" class="round-action skip" disabled><span class="action-icon" aria-hidden="true">↷</span><span data-i18n="skip"></span></button></div>
+      <p class="fine" id="skip-hint" data-i18n="skipHint"></p>
     </aside>
   </main>
   <section id="history-view" hidden>
