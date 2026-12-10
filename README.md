@@ -55,3 +55,8 @@ py -3.13 -m lightning_storm --demo
 所有索引從 0 開始；Hot Spot 為 9 列 × 12 欄。`BonusResult.resolved(wheel, choice)` 用於選擇後產生可結算結果；多選 Bonus 不傳 choice 時只觀察，不能作為有中獎下注的結算。
 這些規則不自行猜測 Hot Spot 母盤、來源 offset 映射、Storm 命中機率或 Monster `Special` 編碼；未解碼的 `Special` 會明確拒絕。
 **完整的第三階段隨機生成模型仍等待研究報告審閱，`data/model_candidates.json` 保持未核准狀態。**
+
+符號已改為固定數量：Leaf 19、Battery 6、Monster 5、Fireball 4、Hot Spot 4、Storm 1。
+`symbol_layout()` 只打散編號格的固定符號；`spin_wheel()` 驗證配置並從 39 個物理格等機率抽樣，Storm 固定 1/39。
+Boost 的每輪個數與分配尚待全輪資料，現有統計只包含開中格的倍率。
+無輪盤 boost 的各 Bonus EV、抽樣區間與限制見研究報告；[資料需求與 TrackerSino 詢價文本](docs/DATA_REQUIREMENTS.md)列出購買前需要確認的欄位。

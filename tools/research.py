@@ -8,10 +8,12 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from random import Random
 import statistics
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTCOMES = ('Leaf', 'BatteryCharger', 'MonsterMash', 'Fireball', 'HotSpot', 'StormBonus')
+FIXED_SYMBOL_COUNTS = dict(zip(OUTCOMES, (19, 6, 5, 4, 4, 1)))
 
 
 def utc(timestamp):
@@ -39,6 +41,56 @@ def distribution(values):
             'median': percentile(.5), 'p90': percentile(.9), 'p99': percentile(.99), 'max': values[-1]}
 
 
+def mean_estimate(samples):
+    samples = tuple(samples)
+    if not samples:
+        return {'n': 0, 'ev': None, 'bootstrap95': None}
+    rng = Random(20261210)
+    means = sorted(statistics.fmean(rng.choices(samples, k=len(samples))) for _ in range(1000))
+    return {'n': len(samples), 'ev': statistics.fmean(samples),
+            'bootstrap95': [means[24], means[974]], 'resampling_unit': 'round'}
+
+
+def bonus_evs(rows):
+    """Conditional payout EV per effective unit, retaining internal bonus multipliers.
+
+    Primary estimates use actual no-wheel-boost rounds. Counterfactual deboosting
+    uses only non-capped outcomes and assumes the same underlying bonus path.
+    """
+    result = {}
+    for name in OUTCOMES[1:]:
+        group = [r for r in rows if r['outcome'] == name]
+        plain = [r for r in group if not r['boost']]
+        if name == 'HotSpot':
+            def bounds(sample, normalize):
+                complete = [r for r in sample if r['bonus'] and r['bonus'].get('min') is not None and r['bonus'].get('max') is not None]
+                uncapped = [r for r in complete if not normalize or r['bonus']['max'] < 10000]
+                return {'n': len(uncapped), 'ev': None,
+                        'lower': statistics.fmean(r['bonus']['min']/(r['boost'] or 1 if normalize else 1) for r in uncapped) if uncapped else None,
+                        'upper': statistics.fmean(r['bonus']['max']/(r['boost'] or 1 if normalize else 1) for r in uncapped) if uncapped else None,
+                        'reason': 'No 108-cell board; these are bounds, not an EV estimate or a confidence interval',
+                        'capped_or_incomplete_excluded': len(sample)-len(uncapped)}
+            result[name] = {'no_wheel_boost': bounds(plain, False), 'deboosted_same_path': bounds(group, True)}
+        elif name == 'StormBonus':
+            def estimates(sample, normalize):
+                complete = [r for r in sample if r['bonus'] and len(r['bonus'].get('o', [])) == 3]
+                eligible = [r for r in complete if not normalize or max(o[1] for o in r['bonus']['o']) < 20000]
+                options = [[o[1]/(r['boost'] or 1 if normalize else 1) for o in r['bonus']['o']] for r in eligible]
+                estimate = mean_estimate(statistics.fmean(offers) for offers in options)
+                estimate['strike_evs'] = [statistics.fmean(o[i] for o in options) for i in range(3)] if options else []
+                estimate['choice_policy'] = 'uniform preselection of one of three strikes; resample whole rounds'
+                estimate['capped_or_incomplete_excluded'] = len(sample)-len(eligible)
+                return estimate
+            result[name] = {'no_wheel_boost': estimates(plain, False), 'deboosted_same_path': estimates(group, True)}
+        else:
+            cap = 10000
+            eligible = [r for r in group if r['payout'] < cap]
+            result[name] = {'no_wheel_boost': mean_estimate(r['payout'] for r in plain),
+                            'deboosted_same_path': {**mean_estimate(r['payout']/(r['boost'] or 1) for r in eligible),
+                                                   'capped_excluded': len(group)-len(eligible)}}
+    return result
+
+
 def normalize_mirror(document):
     fields = document['fields']
     required = {'settled_at', 'outcome', 'number', 'payout', 'boost', 'bonus'}
@@ -55,6 +107,12 @@ def normalize_mirror(document):
         number = row['number']
         if row['outcome'] != 'Leaf' and (number is None or str(number) not in map(str, range(1, 21))):
             raise ValueError('Invalid numbered outcome')
+        boost = row['boost'] or 1
+        if not isinstance(boost, (int, float)) or isinstance(boost, bool) or not math.isfinite(boost) or boost != int(boost) or not 1 <= boost <= 50:
+            raise ValueError('Invalid wheel boost')
+        if row['outcome'] == 'Leaf' and boost != 1:
+            raise ValueError('Leaf cannot carry a boost')
+        row['boost'] = int(boost) if boost > 1 else None
         # The mirror has no official round ID. This proxy applies only to its single table.
         key = row['settled_at']
         if key in rounds:
@@ -79,6 +137,7 @@ def analyze(document, upstream=()):
     frequencies = {}
     for outcome, group in by_outcome.items():
         frequencies[outcome] = {'n': len(group), 'share': len(group)/len(rows),
+            'fixed_model_probability': FIXED_SYMBOL_COUNTS[outcome]/39,
             'wilson95': wilson(len(group), len(rows)),
             'train_share': sum(r['outcome'] == outcome for r in train)/len(train) if train else None,
             'validation_share': sum(r['outcome'] == outcome for r in validation)/len(validation) if validation else None,
@@ -87,6 +146,21 @@ def analyze(document, upstream=()):
     hot = [r for r in by_outcome['HotSpot'] if r['bonus']]
     storm_mean = [statistics.fmean(o[1] for o in r['bonus']['o']) for r in storm]
     storm_max = [max(o[1] for o in r['bonus']['o']) for r in storm]
+    numbered = sum(r['outcome'] != 'Leaf' for r in rows)
+    boosted_counts = Counter(r['boost'] for r in rows if r['boost'])
+    boosted_n = sum(boosted_counts.values())
+    mean_count_interval = [v*20 if v is not None else None for v in wilson(boosted_n, numbered)]
+    boost_analysis = {
+        'boosted_winning_rounds': boosted_n, 'numbered_rounds': numbered,
+        'winning_boost_value_distribution': [
+            {'multiplier': value, 'n': count, 'share_of_observed_boosts': count/boosted_n,
+             'wilson95': wilson(count, boosted_n)} for value, count in sorted(boosted_counts.items())],
+        'full_wheel_boost_count_distribution': None,
+        'count_values_requested_for_investigation': [2, 3, 4, 5],
+        'estimated_mean_boosted_spots': 20*boosted_n/numbered if numbered else None,
+        'estimated_mean_boosted_spots_wilson95': mean_count_interval,
+        'assumption': 'uniform numbered landing independent of pre-spin boosts; winning-spot records only',
+        'identifiability': 'mean K is estimable; P(K=2),P(K=3),P(K=4),P(K=5) are not identifiable from these records'}
     upstream_unique = {}
     for event in upstream:
         if event['id'] in upstream_unique and upstream_unique[event['id']] != event:
@@ -135,12 +209,14 @@ def analyze(document, upstream=()):
                 formulas['battery_green_checked'] += 1
                 formulas['battery_green_matches'] += min(green[0]['multiplier']['finalValue'], 10000) == maximum
     candidates = {'approved_for_generation': False, 'fit_scope': 'training dates only; observed winning segment, not all 20 assignments',
-        'wheel_counts': {'Leaf': 19, 'numbered': 20},
-        'conditional_bonus_weights': dict(Counter(r['outcome'] for r in train if r['outcome'] != 'Leaf')),
+        'symbol_count_policy': 'user-selected fixed multiplicities; uniform symbol shuffle and physical sector sampling',
+        'wheel_counts': FIXED_SYMBOL_COUNTS,
+        'observed_training_bonus_counts_not_generation_weights': dict(Counter(r['outcome'] for r in train if r['outcome'] != 'Leaf')),
+        'boost_count_distribution': None,
         'winning_boost_weights_by_bonus': {name: dict(Counter(str(r['boost'] or 1) for r in train if r['outcome'] == name))
                                            for name in OUTCOMES if name != 'Leaf'},
         'unidentified': ['hotspot_base_board_and_offset_mapping', 'storm_regular_hit_subsets',
-                         'full_wheel_bonus_assignment_joint_distribution', 'monster_special_payload_decoding']}
+                         'boost_count_and_symbol_placement_joint_distribution', 'monster_special_payload_decoding']}
     return {'rounds': len(rows), 'duplicates_removed': duplicates,
         'dedup_key': 'single table + integer settled_at proxy (mirror lacks round IDs)',
         'start_utc': utc(rows[0]['settled_at']), 'end_utc': utc(rows[-1]['settled_at']),
@@ -148,6 +224,8 @@ def analyze(document, upstream=()):
         'maximum_gap_seconds': max(gaps, default=0), 'gaps_over_300_seconds': sum(g > 300 for g in gaps),
         'split_utc': utc(split), 'train_rounds': len(train), 'validation_rounds': len(validation),
         'frequencies': frequencies,
+        'boost_analysis': boost_analysis,
+        'bonus_evs_without_wheel_boost': bonus_evs(rows),
         'winning_segment_boost_counts': dict(Counter(str(r['boost'] or 1) for r in rows)),
         'hotspot': {'rounds_with_bonus': len(hot), 'grid_offset_present': sum(bool(r['bonus'].get('g')) for r in hot),
             'double_offset_present': sum(bool(r['bonus'].get('d')) for r in hot), 'full_boards_present': 0},
@@ -171,13 +249,42 @@ def markdown(metrics):
         f"- 上游原始資料 {m['upstream']['unique_rounds']} 個唯一 round ID，其中 {m['upstream']['matched_mirror_rounds']} 個以時間、結果和號碼對應到鏡像；不重複加入統計。", '',
         '## 結果出現率', '',
         'Wilson 95% 區間只表示此樣本的抽樣不確定性，不涵蓋漏錄、來源錯誤或版本偏差。', '',
-        '| 結果 | 回合 | 比例 | 95% 區間 | 訓練比例 | 保留驗證比例 |',
-        '| --- | ---: | ---: | --- | ---: | ---: |']
+        '| 結果 | 固定模型機率 | 回合 | 實測比例 | 95% 區間 | 訓練比例 | 保留驗證比例 |',
+        '| --- | ---: | ---: | ---: | --- | ---: | ---: |']
     for name, f in m['frequencies'].items():
         lo, hi = f['wilson95']
         train = f"{f['train_share']:.2%}" if f['train_share'] is not None else '—'
         valid = f"{f['validation_share']:.2%}" if f['validation_share'] is not None else '—'
-        lines.append(f"| {name} | {f['n']} | {f['share']:.2%} | {lo:.2%}–{hi:.2%} | {train} | {valid} |")
+        lines.append(f"| {name} | {FIXED_SYMBOL_COUNTS[name]}/39 = {f['fixed_model_probability']:.2%} | {f['n']} | {f['share']:.2%} | {lo:.2%}–{hi:.2%} | {train} | {valid} |")
+    boost = m['boost_analysis']
+    lines += ['', '## 固定符號與輪盤 boost', '',
+        '使用者選定符號按輪盤存在數量抽樣：Leaf 19、Battery 6、Monster 5、Fireball 4、Hot Spot 4、Storm 1。Storm 固定 1/39，不以這批實測比例重新擬合。編號格符號每輪打散，保留固定數量。[CasinoScores 配置說明](https://www.casino.org/casinoscores/es/lightning-storm/predictions/)。', '',
+        f"以下是 **{boost['boosted_winning_rounds']} 個開中 boost 的回合**，不是每輪全部 boost 的盤點。", '',
+        '| 獲勝號碼的 boost | 次數 | 占觀測到的 boost |', '| --- | ---: | ---: |']
+    for row in boost['winning_boost_value_distribution']:
+        lines.append(f"| x{row['multiplier']} | {row['n']} | {row['share_of_observed_boosts']:.2%} |")
+    mean = boost['estimated_mean_boosted_spots']
+    lo, hi = boost['estimated_mean_boosted_spots_wilson95']
+    lines += ['',
+        f"在編號格等機率開出且獨立於先前 boost 分配的假設下，可估計 E[K] = 20 × {boost['boosted_winning_rounds']} / {boost['numbered_rounds']} = **{mean:.4f} 個/輪**，轉換後的 Wilson 95% 區間約 {lo:.3f}–{hi:.3f}。這不是 2、3、4、5 個的分布。",
+        '現有來源不含每輪 20 個號碼的 boost 配置，故 P(K=2)、P(K=3)、P(K=4)、P(K=5) 保持未知。2–5 是待核實的支持範圍；未觀測到的倍率值不能因此設為不可能。倍率表可作已觀測 boosted slot 的樣本分布，但還不能證明其與符號、K 或其他位置獨立。']
+    evs = m['bonus_evs_without_wheel_boost']
+    lines += ['', '## 各 Bonus 的無輪盤 boost EV', '',
+        'EV 指「已觸發該 Bonus，對每 1 單位有效注額的平均派彩倍率」，不是整體 RTP 或每輪投注淨 EV。只去除輪盤 boost；Bonus 內部 Global、Double 與 Hot Spot 九格 ×2 保留。主估計直接使用實際沒有輪盤 boost 的回合。Storm 假設事前等機率選三道之一；Hot Spot 假設事前等機率選 108 格，但缺盤面所以只能給界限。', '',
+        '| Bonus | 無 boost 回合 | 派彩 EV | 按回合 bootstrap 95% 區間 | 同路徑去 boost EV（補充） |',
+        '| --- | ---: | ---: | --- | ---: |']
+    for name, item in evs.items():
+        plain, normalized = item['no_wheel_boost'], item['deboosted_same_path']
+        if name == 'HotSpot':
+            lines.append(f"| {name} | {plain['n']} | 無法識別 | 均值界限 {plain['lower']:.4f}–{plain['upper']:.4f}x，非信賴區間 | 無法識別 |")
+        else:
+            lo, hi = plain['bootstrap95']
+            lines.append(f"| {name} | {plain['n']} | {plain['ev']:.4f}x | {lo:.4f}–{hi:.4f}x | {normalized['ev']:.4f}x（n={normalized['n']}） |")
+    strike_evs = evs['StormBonus']['no_wheel_boost']['strike_evs']
+    lines += ['',
+        'Storm 各固定選項 EV：'+ '、'.join(f"第 {i+1} 道 {v:.4f}x" for i, v in enumerate(strike_evs))+'。',
+        '補充欄將未封頂的最終值除以輪盤 boost，假設去除 boost 後仍走同一路徑；不能證明官方生成權重與 boost 無關，因此不取代無 boost 子樣本。封頂結果不能直接反除，已從補充估計排除。',
+        'Bootstrap 以完整回合重抽 1,000 次，固定種子重現結果，沒有把 Storm 三道當成三倍獨立樣本。區間只反映這批樣本，不能涵蓋未觀測到的稀有大獎或資料漏錄；EV 描述性統計使用全部無 boost 回合，不回填候選模型的訓練權重。']
     hs, storm = m['hotspot'], m['storm']
     audit = m['formula_audit']
     lines += ['', '## 公式交叉核對與候選模型', '',
@@ -187,14 +294,14 @@ def markdown(metrics):
         f"| Fireball 最後 Regular 的 value 已是最終值，不能再乘 boost | {audit.get('fireball_final_matches', 0)} / {audit.get('fireball_checked', 0)} |",
         f"| Battery 唯一綠色 Regular 的 finalValue | {audit.get('battery_green_matches', 0)} / {audit.get('battery_green_checked', 0)} |", '',
         f"Monster 有 {audit.get('monster_special_present', 0)} 回合帶 Special 類型；其已解碼 Regular 值能重現最終結果，但 Special 自身如何改變原始捲軸值仍未識別。以上是資料表示的核對，不是各中間事件的完整反推。", '',
-        '候選模型採訓練日期的 Bonus 條件次數與每類 boost 聯合次數作權重；輪盤維持公開的 19/39 Leaf。參數保存在 `data/model_candidates.json`，**approved_for_generation=false**。沒有把驗證日期拿來擬合，也沒有默認各種 Bonus 與 boost 獨立。']
+        '候選參數保存在 `data/model_candidates.json`：符號使用固定數量，實測 Bonus 次數只作診斷；每類 boost 的候選權重只取訓練日期的獲勝號碼觀測。整輪 boost 個數分布仍是 null，**approved_for_generation=false**，沒有把驗證日期拿來擬合或默認 boost 與符號獨立。']
     lines += ['', '## Hot Spot 與 Storm 的可識別範圍', '',
         f"- Hot Spot：{hs['rounds_with_bonus']} 回合有 Bonus 摘要，{hs['grid_offset_present']} 回合有 grid offset，{hs['double_offset_present']} 回合有 double offset；沒有 108 格陣列。無法直接算全盤均值、重建母盤或確定 offset 對九格的映射。",
         f"- Storm：{storm['complete_three_offers']} 回合有三道起始與最終結果。可以估計三道的聯合結果，但沒有命中的 Regular 清單，不能由總和唯一還原組成。",
         f"- Storm 每局最高值的平均為 {storm['round_maximum_mean']:.4f}x；同局三道等機率選擇的平均為 {storm['uniform_choice_round_mean']['mean']:.4f}x。以前者代替隨機選擇的結果會高估約 {storm['maximum_selection_bias_ratio']:.3f} 倍。此比較是 Bonus 內部的條件平均，**不是玩家 RTP**。", '',
         '## 建模結論與待審閱選擇', '',
         '1. 輪盤依公開的 19 Leaf + 20 編號格建模；禁止下注 Leaf 不改變輪盤機率。',
-        '2. 可觀測的 Bonus 類型、獲勝格 boost 與 Bonus 外顯結果，可提出經保留資料驗證的經驗分布。尚不能反推其餘未開出號碼的完整分配。',
+        '2. 符號採固定數量抽樣；獲勝格 boost 與 Bonus 外顯結果可提出經保留資料驗證的經驗分布。其餘未開出號碼的 boost 個數與倍率配置尚未取得。',
         '3. Hot Spot 母盤、Storm 命中聯合權重及未記錄中間事件仍不可識別。應先補來源／回放證據，或經使用者同意後採明確標記的近似。',
         '4. 5,600 級樣本符合 5k 起點；50k 免費歷史回填尚未證實。CasinoScores 少量測試約只提供 72 小時；TrackerSino 需 key，未購買或登入。',
         '5. 公開規則的加乘順序可以做獨立規則引擎與固定案例；**未經審閱，不啟用自動隨機 Bonus 生成模型**。',

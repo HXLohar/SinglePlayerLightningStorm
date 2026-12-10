@@ -1,6 +1,6 @@
 import unittest
 from lightning_storm import Bets, Session, WheelResult, read_session
-from lightning_storm.bonuses import battery_charger, fireball, hot_spot, lightning_storm, monster_mash, spin_wheel
+from lightning_storm.bonuses import battery_charger, fireball, hot_spot, lightning_storm, monster_mash, spin_wheel, symbol_layout
 import tempfile
 
 
@@ -83,12 +83,19 @@ class BonusTests(unittest.TestCase):
             def randrange(self, n):
                 assert n == 39
                 return self.value
-        assignments = [('Fireball', 2)]*20
+        symbols = symbol_layout()
+        assignments = [(bonus, 2) for bonus in symbols]
         results = [spin_wheel(assignments, rng=Fixed(i)) for i in range(39)]
         self.assertEqual(sum(w.number is None for w in results), 19)
         self.assertEqual([w.number for w in results[19:]], list(range(1, 21)))
+        self.assertEqual(sum(w.bonus == 'StormBonus' for w in results), 1)
+        from collections import Counter
+        self.assertEqual(Counter(w.bonus for w in results if w.number is not None),
+                         {'BatteryCharger': 6, 'MonsterMash': 5, 'Fireball': 4, 'HotSpot': 4, 'StormBonus': 1})
         with self.assertRaisesRegex(ValueError, 'boosted'):
-            spin_wheel([('Fireball', 1)]*20)
+            spin_wheel([(bonus, 1) for bonus in symbols])
+        with self.assertRaisesRegex(ValueError, 'fixed counts'):
+            spin_wheel([('Fireball', 2)]*20)
 
     def test_choice_validation_and_round_type_binding(self):
         result = hot_spot([3]*108, [r*12+c for r in range(3) for c in range(3)])

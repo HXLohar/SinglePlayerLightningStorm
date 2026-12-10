@@ -10,6 +10,8 @@ from threading import RLock
 from uuid import uuid4
 
 BASE_BETS = (20, 40, 60, 80, 100, 120, 160, 200, 240, 280, 320, 360, 400, 500, 600, 800, 1000)
+SYMBOL_COUNTS = {'Leaf': 19, 'BatteryCharger': 6, 'MonsterMash': 5,
+                 'Fireball': 4, 'HotSpot': 4, 'StormBonus': 1}
 BONUS_CAPS = {'BatteryCharger': 10000, 'MonsterMash': 10000, 'Fireball': 10000,
               'HotSpot': 10000, 'StormBonus': 20000}
 

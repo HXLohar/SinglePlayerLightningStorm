@@ -6,10 +6,11 @@ zero based; Hot Spot uses row-major indices on a 9-row, 12-column board.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections import Counter
 from math import prod
 from random import SystemRandom
 
-from .core import BONUS_CAPS, ResolvedRound, WheelResult, integer
+from .core import SYMBOL_COUNTS, ResolvedRound, WheelResult, integer
 
 
 def values(items, count, name, maximum=20000):
@@ -200,6 +201,13 @@ def fireball(pockets, drops, *, boost=1):
     return BonusResult('Fireball', boost, (final,), tuple(events), {'pockets': pockets, 'drops': drops})
 
 
+def symbol_layout(*, rng=None):
+    """Shuffle the fixed 6/5/4/4/1 symbols onto numbered spots; no boost model is assumed."""
+    symbols = [bonus for bonus, count in SYMBOL_COUNTS.items() if bonus != 'Leaf' for _ in range(count)]
+    (rng or SystemRandom()).shuffle(symbols)
+    return tuple(symbols)
+
+
 def spin_wheel(assignments, *, rng=None):
     """Uniform physical sectors; all twenty (bonus, boost) assignments must be supplied."""
     assignments = tuple(assignments)
@@ -207,6 +215,8 @@ def spin_wheel(assignments, *, rng=None):
         raise ValueError('Twenty numbered sector assignments are required')
     for number, (bonus, boost) in enumerate(assignments, 1):
         WheelResult(number, bonus, boost)
+    if Counter(bonus for bonus, _ in assignments) != {k: v for k, v in SYMBOL_COUNTS.items() if k != 'Leaf'}:
+        raise ValueError('Numbered symbols must have fixed counts 6/5/4/4/1')
     if not any(boost > 1 for _, boost in assignments):
         raise ValueError('A complete wheel assignment needs at least one boosted number')
     sector = (rng or SystemRandom()).randrange(39)

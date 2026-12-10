@@ -25,4 +25,11 @@ Commit：`c41f945`。
 - 未自行推定母盤、offset 映射、Storm 命中權重或 Monster `Special` 的原始解碼。
 - `approved_for_generation` 保持 `false`。使用者已要求先看研究報告再決定，完整隨機模型須等待這個選擇。
 
-目前 33 項測試在 Windows 的 Python 3.13 及 3.14 均通過。階段 4–6 的 pywebview 畫面、統計頁和整合交付不在本次已實作範圍。
+## 本次研究補充
+
+- 符號依使用者要求改用固定 19/6/5/4/4/1 數量抽樣，Storm 恆為 1/39；不使用實測比例重新擬合。
+- 補上開中格 boost 倍率分布；每輪 boost 個數分布仍無法從現有資料識別，保留未知。
+- 補上各 Bonus 無輪盤 boost 的條件派彩 EV、回合層級 bootstrap 區間及同路徑去 boost 的補充估計；Hot Spot 缺完整盤面，僅提供界限。
+- TrackerSino 公開頁不列價格。已整理方案歷史範圍、試用說明及需要索取的原始欄位，未購買或聯絡供應商。
+
+目前 34 項測試在 Windows 的 Python 3.13 及 3.14 均通過。階段 4–6 的 pywebview 畫面、統計頁和整合交付不在本次已實作範圍。
