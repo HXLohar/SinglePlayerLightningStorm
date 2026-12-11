@@ -79,7 +79,7 @@ class Achievements:
         self.rows=[]
         with self._lock():
             self.rows=self._read()
-            if not self.path.exists():self._write(self.rows)
+            self._write(self.rows)
 
     @property
     def count(self):

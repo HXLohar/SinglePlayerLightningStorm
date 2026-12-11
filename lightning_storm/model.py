@@ -20,7 +20,7 @@ from .rtp import TARGETS, SOURCES, boost_probabilities, common_tilt, double_mass
 ROOT = Path(__file__).resolve().parents[1]
 STORM_FACTORS = (1, 2, 3, 5)
 FIREBALL_VALUES = (5,10,15,20,30,40,50,60,75,100,125,150,200,500)
-FIREBALL_500_PROBABILITY = .00001
+FIREBALL_500_PROBABILITY = .0005
 
 
 def tilt_weights(utilities, target, priors=None):
@@ -122,7 +122,7 @@ class ApproximateModel:
             self.targets[name] = fmean(fmean(o[1] for o in r['bonus']['o']) if name == 'StormBonus' else r['payout'] for r in sample)
         fingerprint = canonical({'sources': manifest['sources'], 'reference': self.reference,
                                  'physics': self.physics, 'split': metrics['split_utc'], 'rtp_targets':TARGETS})
-        self.version = 'approx-v9-value-support-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
+        self.version = 'approx-v10-fireball500-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
         self.split = metrics['split_utc']
         numbered = [r for r in self.training if r['outcome'] != 'Leaf']
         boosted = [r for r in numbered if r['boost']]

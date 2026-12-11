@@ -24,6 +24,17 @@ def record(bonus=None, choice=0, *, value=500, name='Fireball', number=1, boost=
 
 
 class AchievementTests(unittest.TestCase):
+    def test_catalog_wording_updates_preserve_existing_unlocks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store=Achievements(directory)
+            store.unlock({'leaf_5'},'2026-12-11T02:00:00+08:00','original.sqlite',5)
+            store.path.write_text(store.path.read_text(encoding='utf-8-sig').replace('BadBeat','Evo Leaf'),encoding='utf-8-sig')
+            updated=Achievements(directory)
+            row=next(row for row in updated.public() if row['id']=='leaf_5')
+            self.assertEqual(row['save_name'],'original.sqlite')
+            self.assertTrue(row['unlocked_at'])
+            self.assertNotIn('Evo Leaf',updated.path.read_text(encoding='utf-8-sig'))
+
     def test_progress_cannot_overwrite_the_bundled_catalog(self):
         import lightning_storm.achievements as module
         with self.assertRaises(ValueError):Achievements(Path(module.__file__).parent)

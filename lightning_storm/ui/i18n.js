@@ -3,6 +3,7 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  doubleBets:['翻倍所有已下注金额','翻倍所有已下注金額','Double all current bets','Duplicar todas las apuestas'],
   achievements:['成就','成就','Achievements','Logros'],
   achievementsHelp:['跨存档共享；除预言家外，跳过回合不能解锁。连续条件在单一存档内计算。','跨存檔共享；除預言家外，跳過回合不能解鎖。連續條件在單一存檔內計算。','Shared across saves. Skips cannot unlock achievements except Prophet. Streaks reset with each save.','Compartidos entre partidas. Los saltos no desbloquean logros salvo Profeta. Las rachas se reinician en cada partida.'],
   achievementUnlocked:['成就解锁：{name}','成就解鎖：{name}','Achievement unlocked: {name}','Logro desbloqueado: {name}'],
@@ -61,7 +62,7 @@ const messages={
   recordHint:['所有结果都会保存；跳过回合也保留完整明细。','所有結果都會保存；跳過回合也保留完整明細。','Every result is saved, including full details of skipped rounds.','Se guarda cada resultado, incluidos los detalles de las rondas saltadas.'],
   rules:['玩法与结算','玩法與結算','Rules & payouts','Reglas y pagos'],
   rulesStakes:['号码注额为累积筹码。Storm Chaser 成本 ×2.7，在当局 Storm 号码代投；X Chaser 成本 ×7.8，在每个有倍率的号码代投。命中时与原注合并。','號碼注額為累積籌碼。Storm Chaser 成本 ×2.7，在當局 Storm 號碼代投；X Chaser 成本 ×7.8，在每個有倍率的號碼代投。命中時與原注合併。','Number stakes use accumulated chips. Storm Chaser costs ×2.7 and adds a stake to the Storm number. X Chaser costs ×7.8 and adds a stake to every boosted number. Covered stakes combine.','Las apuestas numéricas suman fichas. Storm Chaser cuesta ×2,7 y añade una apuesta al número Storm. X Chaser cuesta ×7,8 y añade una a cada número con multiplicador. Las apuestas cubiertas se suman.'],
-  rulesPayout:['派彩＝有效注额 × 最终倍率，不另退本金。无金额上限；Storm 倍率上限 20,000×，其他 10,000×。Evo Leaf 不可下注。','派彩＝有效注額 × 最終倍率，不另退本金。無金額上限；Storm 倍率上限 20,000×，其他 10,000×。Evo Leaf 不可下注。','Payout = effective stake × final multiplier, with no separate stake return or cash cap. Multiplier caps: Storm 20,000×; other bonuses 10,000×. Evo Leaf cannot be bet on.','Pago = apuesta efectiva × multiplicador final, sin devolución adicional ni límite monetario. Límites: Storm 20.000×; otras bonificaciones 10.000×. No se puede apostar a Evo Leaf.'],
+  rulesPayout:['派彩＝有效注额 × 最终倍率，不另退本金。无金额上限；Storm 倍率上限 20,000×，其他 10,000×。BadBeat 不可下注。','派彩＝有效注額 × 最終倍率，不另退本金。無金額上限；Storm 倍率上限 20,000×，其他 10,000×。BadBeat 不可下注。','Payout = effective stake × final multiplier, with no separate stake return or cash cap. Multiplier caps: Storm 20,000×; other bonuses 10,000×. BadBeat cannot be bet on.','Pago = apuesta efectiva × multiplicador final, sin devolución adicional ni límite monetario. Límites: Storm 20.000×; otras bonificaciones 10.000×. No se puede apostar a BadBeat.'],
   rtp:['模型理论 RTP：号码 {numbers}%，Storm Chaser {storm}%，X Chaser {x}%，全包 {full}%。假设事前随机选择；短期回报会波动，非官方生成算法。','模型理論 RTP：號碼 {numbers}%，Storm Chaser {storm}%，X Chaser {x}%，全包 {full}%。假設事前隨機選擇；短期回報會波動，非官方生成演算法。','Model RTP: numbers {numbers}%, Storm Chaser {storm}%, X Chaser {x}%, full cover {full}%. Assumes random advance choices; short-term returns vary. This is an approximate model.','RTP del modelo: números {numbers}%, Storm Chaser {storm}%, X Chaser {x}%, cobertura total {full}%. Supone elecciones aleatorias previas; el retorno a corto plazo varía. Es un modelo aproximado.'],
   archive:['存档 · 仅供回顾','存檔 · 僅供回顧','Archive · Review only','Archivo · Solo consulta'],
   archiveTitle:['每一场风暴，都有迹可循。','每一場風暴，都有跡可循。','Every storm has a story.','Cada tormenta deja una historia.'],
@@ -181,7 +182,7 @@ const messages={
   Fireball:['火球','火球','Fireball','Bola de fuego'],
   HotSpot:['热点','熱點','Hot Spot','Zona caliente'],
   StormBonus:['闪电风暴','閃電風暴','Lightning Storm','Tormenta de rayos'],
-  Leaf:['Evo Leaf','Evo Leaf','Evo Leaf','Evo Leaf']
+  Leaf:['BadBeat','BadBeat','BadBeat','BadBeat']
 };
 function t(key,values={}){const row=messages[key];if(!row)throw Error('Missing translation: '+key);return row[languages.indexOf(language)].replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));}
 function translateStatic(){document.documentElement.lang=language;document.title=t('appTitle');document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));document.querySelectorAll('[data-i18n-aria]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.i18nAria)));}

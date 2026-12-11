@@ -72,3 +72,10 @@ header{position:sticky;top:0;z-index:50;background:#101923f5;backdrop-filter:blu
 @media(max-width:1180px){header{gap:10px}.brand{font-size:14px}.game-logo{width:44px;height:44px}.achievements-button{padding:9px 8px}nav{margin-left:0}.return-distribution{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 #distribution-summary .outcome-boosts{grid-column:1/-1;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+
+.wheel-hub .hub-logo{display:block;width:86%;height:86%;object-fit:contain}.wheel-hub{padding:5px}
+.feature-overlay .bonus-settlement .close-feature{background:#b8ddf6;color:#17334a;border-color:#8cc4e8}.feature-overlay .bonus-settlement .close-feature:hover:enabled{background:#d2edff}
+.storm-offers [data-choice]{position:relative}
+.fire-double-stack{position:absolute;right:0;top:4px;display:flex;flex-direction:column;gap:5px;z-index:2}.fire-double-stack.has-boost{top:58px}.fire-double-marker{width:28px;height:28px;border:2px solid #ffda63;border-radius:50%;display:grid;place-items:center;background:#524217;color:#ffe896;font-size:14px;font-weight:700;box-shadow:0 0 8px #ffd65a33}
+
+.double-bets{display:block;width:calc(100% - 36px);margin:0 18px 18px;background:#f3cf66;border-color:#f5da88;color:#302914;font-size:22px;font-weight:700}.double-bets:hover:enabled{background:#ffe18a}

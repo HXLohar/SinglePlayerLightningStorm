@@ -51,6 +51,7 @@ class ModelTests(unittest.TestCase):
         m=self.model
         self.assertEqual(m.fireball_values,FIREBALL_VALUES)
         self.assertEqual(m.fireball_value_weights[-1],FIREBALL_500_PROBABILITY)
+        self.assertEqual(FIREBALL_500_PROBABILITY,.0005)
         regulars=set();gold=set()
         for reels in m.monsters:
             for kind,value in reels:

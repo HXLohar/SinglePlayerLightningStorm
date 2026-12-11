@@ -1,9 +1,12 @@
 {
   "ok": true,
   "checks": [
+    "central Logo, text achievement tab and footer removal",
     "startup has an active save and empty bets",
     "four chips and dice load",
     "chip image is centered inside its button",
+    "x2 doubles numbered and both Chaser stakes with exact fees",
+    "unaffordable x2 changes no stakes",
     "right-side spinning result uses the generated logo",
     "intro shows only the bonus image and locks the next round",
     "wheel waits 500ms then shows a 750ms intro",
@@ -12,6 +15,8 @@
     "S skips with empty bets without changing balance",
     "logo and corner shortcut badges load",
     "random Hot Spot unlocks coincidence rather than manual eagle",
+    "balance chart is first in statistics",
+    "BadBeat wording replaces Evo Leaf",
     "statistics render six outcome cards and eight return bins",
     "return bins exclude skipped rounds",
     "ten recent cards",
@@ -23,10 +28,16 @@
     "history uses ten fixed slots with 10 cards",
     "automatic final Battery preserves the last wheel position",
     "batteries have no indices and occupy two wider rows",
+    "Monster reel kind hints removed",
     "settled Monster buffers match the animated reel strip",
+    "first real Double adds one marker during Fireball",
+    "second real Double adds another marker",
+    "completed Fireball markers remain below the boost",
+    "Bonus close button is light blue",
     "Fireball passing results leave no colored trail",
     "Fireball final circle remains on the real landing",
     "Storm board is visible before choosing",
+    "Storm has numbered shortcuts and no instruction copy",
     "Storm choices appear below its board",
     "R badge is inside the button corner",
     "random choice is an accessible icon-only button",
@@ -107,6 +118,6 @@
     "new game clears every bet and resets credit mode"
   ],
   "suite": "Targeted final layout regression at 1050 x 740",
-  "checked_at_utc": "2026-12-10T19:17:09.485177+00:00",
+  "checked_at_utc": "2026-12-11T03:44:07.016475+00:00",
   "renderer": "Windows EdgeChromium / pywebview 6.2.1"
 }

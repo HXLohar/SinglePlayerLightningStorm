@@ -22,7 +22,7 @@ class Fixtures:
         self.bonuses = [
             battery_charger([('Regular',5),('Global',2)]+[('Regular',v) for v in (5,10,15,20,30,40,50,100)],['red','green']+['red']*7),
             monster_mash([('Regular',12),('Special',4),('Regular',4)]),
-            fireball([None]+[5]*148,[0,1]),
+            fireball([None]+[5]*148,[0,0,1],boost=3),
             hot_spot(board,[r*9+c for r in range(3) for c in range(3)],boost=2),
             lightning_storm([400,30,50,200,15,20,100,10],[2,3,5],[([6],1),([4],0),([1,7],2)]),
             None]
@@ -128,9 +128,9 @@ CHECKS = r"""
   assert(!!document.querySelector('#stage canvas'),'Fireball canvas renders');const fireCanvas=document.querySelector('#stage canvas'),fireBody=document.querySelector('#stage .bonus-body');assert(fireCanvas.getBoundingClientRect().height>fireBody.clientHeight*.75,'Fireball board fills the available body height');assert(fireCanvas.dataset.finalPocket==='1','Fireball marks the final landing with an orange circle');
   assert(!document.querySelector('#stage .event-log'),'Fireball contains no process text log');
   assert(!/pocket|landing/i.test(document.querySelector('#stage').textContent),'Fireball does not display the landing pocket');
-  assert(state.last_round.payout===200,'Fireball Double not paid as a standalone award');checkBonusFit();
+  assert(state.last_round.payout===2400,'Fireball Double not paid as a standalone award');checkBonusFit();
   assert(lastFeaturePresentation.throw_starts[1]-lastFeaturePresentation.landing_times[0]>=490,'Fireball waits half a second after Double before rethrow');
-  assert(lastFeaturePresentation.preview_visits===20&&lastFeaturePresentation.landings.length===2&&lastFeaturePresentation.duration_ms>=4600,'Fireball shows ten passing results per toss before landing');
+  assert(lastFeaturePresentation.preview_visits===30&&lastFeaturePresentation.landings.length===3&&lastFeaturePresentation.duration_ms>=7100,'Fireball shows ten passing results per toss before landing');
   await click('spin',()=>!!state.pending);
   assert(document.querySelectorAll('#stage [data-choice]').length===108,'Hot Spot has 108 hidden choices');
   assert(!('options' in state.pending),'pending response contains no final answers');
@@ -161,7 +161,7 @@ CHECKS = r"""
   assert(document.querySelectorAll('#stage [data-choice]').length===3,'Storm has three hidden choices');
   await until(()=>document.querySelector('#stage [data-random-choice] img').naturalWidth>0);assert(document.querySelector('#stage [data-random-choice] img').naturalWidth>0,'generated random dice is available for Storm');const oldRandom=Math.random;Math.random=()=>.9;document.querySelector('#stage [data-random-choice]').click();Math.random=oldRandom;await until(()=>!busy&&!state.pending);
   assert(document.querySelectorAll('#stage .offer').length===3,'Storm reveals all offers');
-  assert(document.querySelector('#stage .formula').textContent.includes('100'),'Storm formula visible');
+  assert(document.querySelector('#stage .formula').hidden,'Storm explanation text hidden');
   assert(state.last_round.payout===8000,'Storm merges original and Chaser stakes');checkBonusFit();
   assert(document.querySelectorAll('#stage [data-storm-cell]').length===8&&document.querySelector('#stage [data-storm-cell="0"]').textContent==='400×','Storm billboard has eight regulars with 400 at the top');
   assert([...document.querySelectorAll('#stage [data-storm-global]')].map(node=>node.textContent).join(',')==='×2,×3,×5','Storm globals occupy the bottom left of the billboard');
@@ -171,7 +171,7 @@ CHECKS = r"""
   assert(lastFeaturePresentation.strike_starts.slice(1).every((start,i)=>start-lastFeaturePresentation.strike_stops[i]>=490),'Storm pauses another half second between strikes');
   assert(lastFeaturePresentation.globals.every(indices=>indices.length<=1)&&lastFeaturePresentation.duration_ms>=6300,'Storm determines one global before each strike and waits for the full sequence');
   await click('spin',()=>state.last_round?.sequence===6);
-  assert(document.getElementById('result').textContent.includes('Evo Leaf')&&!!document.querySelector('#result img[src="assets/EvoLeaf.png"]')&&document.getElementById('stage').children.length===0,'Leaf result shown once in the right panel');
+  assert(document.getElementById('result').textContent.includes('BadBeat')&&!!document.querySelector('#result img[src="assets/EvoLeaf.png"]')&&document.getElementById('stage').children.length===0,'Leaf result shown once in the right panel');
   assert(document.querySelectorAll('#recent-rounds .recent-round').length===6,'recent history includes completed rounds');
   assert(document.querySelector('#recent-rounds .recent-status').textContent===''&&document.querySelector('#recent-rounds .recent-multiplier').textContent==='','Leaf shows neither a multiplier nor a nonparticipation label');
   assert(getComputedStyle(document.querySelector('#recent-rounds .recent-round')).backgroundColor==='rgb(61, 66, 72)','Evo Leaf recent card has a gray background');
@@ -226,7 +226,7 @@ CHECKS = r"""
   document.getElementById('clear-bets').click();document.getElementById('full-cover').click();document.getElementById('full-cover').click();for(let j=0;j<2;j++){document.querySelector('[data-bet="20"]').click();document.querySelector('[data-bet="21"]').click();}
   const realAnimation=animateWheel;animateWheel=async()=>{throw Error('simulated interruption');};
   try{await click('spin',()=>state.last_round?.sequence===1);}finally{animateWheel=realAnimation;}
-  assert(document.getElementById('result').textContent.includes('Evo Leaf')&&document.getElementById('stage').children.length===0,'interrupted animation still reveals the locked round without a duplicate panel');
+  assert(document.getElementById('result').textContent.includes('BadBeat')&&document.getElementById('stage').children.length===0,'interrupted animation still reveals the locked round without a duplicate panel');
   assert(state.balance==='9390','interrupted animation does not charge twice or lose settlement');
   await click('history-tab',()=>!!historyData);assert(historyData.name===state.save_name,'statistics opens the current new save after its first round');
   document.getElementById('back-play').click();
