@@ -113,3 +113,5 @@ body:has(#play-view:not([hidden])){overflow:hidden}#play-view{--play-height:calc
 #wheel-status:empty{display:none}#wheel-status.skipped-tag{display:table;margin:8px auto;padding:4px 12px;border:1px solid #e9c96e;border-radius:6px;background:#f8df8d;color:#453715;font-size:13px;font-weight:700}
 
 .funding-preview{font-size:14px;line-height:1.8;margin:24px 0 8px;color:var(--mint)}.funding-rule{font-size:12px;line-height:1.6;color:var(--muted);margin:0}
+
+.auto-controls{display:flex;gap:6px;flex-shrink:0;margin:0 0 6px}.auto-controls>.auto-spin{flex:1;min-width:0;width:auto;margin:0;padding:8px 6px;white-space:nowrap}.auto-more{flex:0 0 38px;width:38px;padding:0;background:#243c55;color:#d4ebff;border-color:#5b85ab;font-size:20px;font-weight:700}#auto-dialog{width:min(450px,90vw)}.auto-round-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.auto-round-options button{padding:18px 8px;font-size:16px}

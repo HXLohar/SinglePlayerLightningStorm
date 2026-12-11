@@ -3,6 +3,7 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  autoRoundsTitle:['自动旋转回合数','自動旋轉回合數','Auto-spin rounds','Rondas de giro automático'],
   newGameFunding:['已解锁 {stars}★ · 下局开局 {bankroll} PTS · 退化负债上限 {debt} PTS','已解鎖 {stars}★ · 下局開局 {bankroll} PTS · 退化負債上限 {debt} PTS','Unlocked: {stars}★ · Next bankroll: {bankroll} PTS · Degenerate debt limit: {debt} PTS','Desbloqueadas: {stars}★ · Próximo saldo: {bankroll} PTS · Límite de deuda: {debt} PTS'],
   starFundingRule:['每星增加250 PTS开局资金及500 PTS退化额度，新游戏生效。','每星增加250 PTS開局資金及500 PTS退化額度，新遊戲生效。','Each star adds 250 PTS to the starting bankroll and 500 PTS to the debt limit, effective next game.','Cada estrella añade 250 PTS al saldo inicial y 500 PTS al límite de deuda, a partir de la próxima partida.'],
   skippedRound:['跳过回合','跳過回合','Round skipped','Ronda saltada'],

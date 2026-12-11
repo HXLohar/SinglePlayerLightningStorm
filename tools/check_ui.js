@@ -68,14 +68,15 @@ const precise=axisContext.place([{key:'actual',y:100,amount:10000n},{key:'best',
 
 let clock=0,frameId=0,randomPicks=0;const frames=new Map(),bar={value:8},timerText={};
 const timerState={pending:{id:'hot-timeout',phase:'choice'}};
-const timerContext=vm.createContext({state:timerState,busy:false,performance:{now:()=>clock},requestAnimationFrame:fn=>{frames.set(++frameId,fn);return frameId;},cancelAnimationFrame:id=>frames.delete(id),t:(key,values)=>String(values.seconds),$:()=>({querySelector:selector=>selector==='[data-random-choice]'?{click:()=>{randomPicks++;timerState.pending.phase='bonus';}}:selector.endsWith('progress')?bar:timerText})});
+const timerContext=vm.createContext({state:timerState,busy:false,autoLeft:0,performance:{now:()=>clock},requestAnimationFrame:fn=>{frames.set(++frameId,fn);return frameId;},cancelAnimationFrame:id=>frames.delete(id),t:(key,values)=>String(values.seconds),$:()=>({querySelector:selector=>selector==='[data-random-choice]'?{click:()=>{randomPicks++;timerState.pending.phase='bonus';}}:selector.endsWith('progress')?bar:timerText})});
 vm.runInContext('let choiceCountdown=null;'+appSource.slice(appSource.indexOf('function stopChoiceCountdown('),appSource.indexOf('function renderChoice('))+';this.start=startChoiceCountdown;this.stop=stopChoiceCountdown;this.timer=()=>choiceCountdown;',timerContext);
 const tickTimer=now=>{clock=now;const id=timerContext.timer().frame,fn=frames.get(id);frames.delete(id);fn(now);};
-timerContext.start(timerState.pending);tickTimer(0);assert.equal(bar.value,8);tickTimer(7999);assert.equal(randomPicks,0);timerContext.start(timerState.pending);assert.equal(timerContext.timer().deadline,8000);tickTimer(8000);assert.equal(randomPicks,1);checks+=4;
+timerContext.start(timerState.pending);tickTimer(0);assert.equal(bar.max,8);checks++;assert.equal(bar.value,8);tickTimer(7999);assert.equal(randomPicks,0);timerContext.start(timerState.pending);assert.equal(timerContext.timer().deadline,8000);tickTimer(8000);assert.equal(randomPicks,1);checks+=4;
 timerContext.stop();clock=10000;timerState.pending={id:'storm-timeout',phase:'choice'};timerContext.start(timerState.pending);timerContext.busy=true;tickTimer(18000);assert.equal(randomPicks,1);timerContext.busy=false;tickTimer(18001);assert.equal(randomPicks,2);checks+=2;
 timerContext.stop();clock=20000;timerState.pending={id:'manual',phase:'choice'};timerContext.start(timerState.pending);timerState.pending.phase='bonus';tickTimer(20001);assert.equal(timerContext.timer(),null);assert.equal(frames.size,0);assert.equal(randomPicks,2);checks+=3;
 
 
+for(const [i,bonus] of ['HotSpot','StormBonus'].entries()){timerContext.stop();timerContext.autoLeft=2;const began=30000+i*10000;clock=began;timerState.pending={id:bonus+'-auto',phase:'choice'};const before=randomPicks;timerContext.start(timerState.pending);tickTimer(began);assert.equal(bar.max,5);assert.equal(bar.value,5);tickTimer(began+4999);assert.equal(randomPicks,before);timerContext.autoLeft=0;timerContext.start(timerState.pending);assert.equal(timerContext.timer().deadline,began+5000);assert.equal(timerContext.timer().seconds,5);tickTimer(began+5000);assert.equal(randomPicks,before+1);checks+=6;}timerContext.stop();
 const halveContext=vm.createContext({busy:false,state:{pending:null},autoLeft:0,chipBets:[0n,10n,20n,30n,40n,50n,250n,1000n,1000000000000000000000000000001n],updateWager(){}});
 vm.runInContext(appSource.split('\n').find(line=>line.startsWith('function halveBets('))+';this.halve=halveBets;',halveContext);halveContext.halve();assert.deepEqual([...halveContext.chipBets],[0n,10n,10n,10n,20n,20n,120n,500n,500000000000000000000000000000n]);checks++;
 for(const flag of ['busy','autoLeft']){const before=[...halveContext.chipBets];halveContext[flag]=1;halveContext.halve();assert.deepEqual([...halveContext.chipBets],before);halveContext[flag]=0;checks++;}
@@ -83,10 +84,12 @@ halveContext.state.pending={phase:'wheel'};const beforeHalf=[...halveContext.chi
 let closedFeature=0,singleSpins=0,hasFeature=true;const autoButton={id:'auto-spin',matches:()=>false};
 const focusContext=vm.createContext({busy:false,state:{pending:null},$:id=>({hidden:false,disabled:false,querySelector:()=>hasFeature?{}:null}),document:{querySelector:()=>null},closeBonus:()=>closedFeature++,spinRound:()=>singleSpins++});
 const focusedSpace=vm.runInContext('('+keySource.slice("document.addEventListener('keydown',".length,-2)+')',focusContext);
-const spaceEvent=()=>({code:'Space',target:{closest:selector=>selector==='#auto-spin'||selector==='button'?autoButton:null},preventDefault(){this.defaultPrevented=true;}});
+const spaceEvent=()=>({code:'Space',target:{closest:selector=>selector==='#auto-spin,#auto-more'||selector==='button'?autoButton:null},preventDefault(){this.defaultPrevented=true;}});
 let space=spaceEvent();focusedSpace(space);assert.ok(space.defaultPrevented);assert.equal(closedFeature,1);assert.equal(singleSpins,0);checks+=3;
 focusContext.busy=true;space=spaceEvent();focusedSpace(space);assert.ok(space.defaultPrevented);assert.equal(closedFeature,1);focusContext.busy=false;checks+=2;
 hasFeature=false;space=spaceEvent();focusedSpace(space);assert.ok(space.defaultPrevented);assert.equal(singleSpins,1);checks+=2;
+
+hasFeature=true;autoButton.id='auto-more';space=spaceEvent();focusedSpace(space);assert.ok(space.defaultPrevented);assert.equal(closedFeature,2);checks+=2;
 
 async function checkAutoSpins(){
   let spins=0,gaps=[],stoppedFunds=0;
@@ -94,6 +97,8 @@ async function checkAutoSpins(){
   const autoContext=vm.createContext({autoLeft:0,autoRun:0,busy:false,state:model,chipBets:[10n],$:()=>({hidden:false}),lockControls(){},wagerCost:()=>20n,t:key=>key,toast:key=>{if(key==='autoStoppedFunds')stoppedFunds++;},delay:async ms=>gaps.push(ms),spinRound:async(skipped,automatic)=>{assert.equal(skipped,false);assert.equal(automatic,true);spins++;model.completed_rounds++;model.balance=String(BigInt(model.balance)-20n);}});
   vm.runInContext(appSource.slice(appSource.indexOf('async function toggleAutoSpin('),appSource.indexOf('function renderState('))+';this.toggle=toggleAutoSpin;',autoContext);
   await autoContext.toggle();assert.equal(spins,10);assert.deepEqual(gaps,Array(9).fill(300));assert.equal(autoContext.autoLeft,0);checks+=3;
+  for(const rounds of [25,50,100]){spins=0;gaps=[];model.balance='10000';await autoContext.toggle(rounds);assert.equal(spins,rounds);assert.deepEqual(gaps,Array(rounds-1).fill(300));assert.equal(autoContext.autoLeft,0);checks+=3;}
+  const beforeInvalid=spins;await autoContext.toggle(15);assert.equal(spins,beforeInvalid);checks++;
   spins=0;gaps=[];model.balance='39';await autoContext.toggle();assert.equal(spins,1);assert.equal(stoppedFunds,1);assert.equal(autoContext.autoLeft,0);checks+=3;
   spins=0;model.balance='-33480';model.balance_floor='-33500';model.degenerate_mode=true;await autoContext.toggle();assert.equal(spins,1);assert.equal(model.balance,'-33500');checks+=2;delete model.balance_floor;model.degenerate_mode=false;
   spins=0;model.balance='10000';autoContext.delay=async ms=>{if(ms===300)await autoContext.toggle();};await autoContext.toggle();assert.equal(spins,1);assert.equal(autoContext.autoLeft,0);checks+=2;
