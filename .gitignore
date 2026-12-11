@@ -1,6 +1,7 @@
 __pycache__/
 *.py[cod]
 .venv/
-saves/
+# Local saves, achievement progress and preferences
+/saves/
 *.sqlite-wal
 *.sqlite-shm

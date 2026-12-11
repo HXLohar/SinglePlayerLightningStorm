@@ -93,7 +93,7 @@ class AchievementTests(unittest.TestCase):
     def test_catalog_translations_ids_difficulty_and_cross_save_csv(self):
         with tempfile.TemporaryDirectory() as directory:
             a=Achievements(directory);b=Achievements(directory)
-            self.assertEqual(len(a.catalog),34)
+            self.assertEqual(len(a.catalog),35)
             for row in a.catalog:
                 for language in ('zh_Hans','zh_Hant','en','es'):
                     self.assertTrue(row['name_'+language]);self.assertTrue(row['description_'+language])
@@ -106,7 +106,7 @@ class AchievementTests(unittest.TestCase):
             self.assertTrue(rows['win_300']['unlocked_at']);self.assertTrue(rows['degenerate']['unlocked_at'])
             self.assertEqual(rows['win_300']['save_name'],'first.sqlite')
             with a.path.open(encoding='utf-8-sig',newline='') as source:
-                self.assertEqual(len(list(csv.DictReader(source))),34)
+                self.assertEqual(len(list(csv.DictReader(source))),35)
 
     def test_multiplier_and_cash_thresholds_and_maximum_bonuses(self):
         for target in (300,500,1000,2000,3000,5000):
@@ -184,9 +184,35 @@ class AchievementTests(unittest.TestCase):
             self.assertTrue(rows['win_500']['unlocked_at']);self.assertFalse(rows['leaf_5']['unlocked_at'])
             self.assertFalse(store.reconcile())
 
-    def test_skips_never_unlock_other_criteria(self):
+    def test_bad_decision_uses_the_saved_random_choice_not_the_board_maximum(self):
+        self.assertTrue(eligible('bad_decision','1000',[record(value=1000,skipped=True)],False))
+        self.assertFalse(eligible('bad_decision','1000',[record(value=999,skipped=True)],False))
+        self.assertFalse(eligible('bad_decision','1000',[record(value=1000)],False))
+        self.assertFalse(eligible('bad_decision','1000',[record(number=None,skipped=True)],False))
+        board=[3]*108;board[0]=1000
+        bonuses=[hot_spot(board,[r*9+c for r in range(3) for c in range(3)]),
+                 lightning_storm([400,30,50,200,15,20,100,10],[2,3,5],[([0],2),([7],None),([1],0)])]
+        for bonus in bonuses:
+            r=record(bonus,skipped=True)
+            details=r['payload']['result']['details']
+            self.assertFalse(eligible('bad_decision','1000',[r],False))
+            details['observation_choice']=0
+            self.assertTrue(eligible('bad_decision','1000',[r],False))
+            details['observation_choice']=1
+            self.assertFalse(eligible('bad_decision','1000',[r],False))
+            self.assertEqual(r['payout'],0)
+
+    def test_bad_decision_recovers_from_a_skipped_ledger(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with Session(directory) as session:
+                session.record_round('skipped-win',Bets.full(),ResolvedRound(WheelResult(1,'Fireball'),1000),skipped=True)
+            store=Achievements(directory);store.reconcile()
+            row=next(row for row in store.public() if row['id']=='bad_decision')
+            self.assertTrue(row['unlocked_at'])
+
+    def test_skips_only_unlock_explicit_skip_achievements(self):
         with tempfile.TemporaryDirectory() as directory:
             store=Achievements(directory)
             r=record(value=10000,boost=50,balance=100000000,skipped=True)
             for row in store.catalog:
-                self.assertFalse(eligible(row['rule'],row['target'],[r],True),row['id'])
+                self.assertEqual(eligible(row['rule'],row['target'],[r],True),row['rule']=='bad_decision',row['id'])

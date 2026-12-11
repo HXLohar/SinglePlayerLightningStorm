@@ -76,6 +76,18 @@ timerContext.stop();clock=10000;timerState.pending={id:'storm-timeout',phase:'ch
 timerContext.stop();clock=20000;timerState.pending={id:'manual',phase:'choice'};timerContext.start(timerState.pending);timerState.pending.phase='bonus';tickTimer(20001);assert.equal(timerContext.timer(),null);assert.equal(frames.size,0);assert.equal(randomPicks,2);checks+=3;
 
 
+const halveContext=vm.createContext({busy:false,state:{pending:null},autoLeft:0,chipBets:[0n,10n,20n,30n,40n,50n,250n,1000n,1000000000000000000000000000001n],updateWager(){}});
+vm.runInContext(appSource.split('\n').find(line=>line.startsWith('function halveBets('))+';this.halve=halveBets;',halveContext);halveContext.halve();assert.deepEqual([...halveContext.chipBets],[0n,10n,10n,10n,20n,20n,120n,500n,500000000000000000000000000000n]);checks++;
+for(const flag of ['busy','autoLeft']){const before=[...halveContext.chipBets];halveContext[flag]=1;halveContext.halve();assert.deepEqual([...halveContext.chipBets],before);halveContext[flag]=0;checks++;}
+halveContext.state.pending={phase:'wheel'};const beforeHalf=[...halveContext.chipBets];halveContext.halve();assert.deepEqual([...halveContext.chipBets],beforeHalf);checks++;
+let closedFeature=0,singleSpins=0,hasFeature=true;const autoButton={id:'auto-spin',matches:()=>false};
+const focusContext=vm.createContext({busy:false,state:{pending:null},$:id=>({hidden:false,disabled:false,querySelector:()=>hasFeature?{}:null}),document:{querySelector:()=>null},closeBonus:()=>closedFeature++,spinRound:()=>singleSpins++});
+const focusedSpace=vm.runInContext('('+keySource.slice("document.addEventListener('keydown',".length,-2)+')',focusContext);
+const spaceEvent=()=>({code:'Space',target:{closest:selector=>selector==='#auto-spin'||selector==='button'?autoButton:null},preventDefault(){this.defaultPrevented=true;}});
+let space=spaceEvent();focusedSpace(space);assert.ok(space.defaultPrevented);assert.equal(closedFeature,1);assert.equal(singleSpins,0);checks+=3;
+focusContext.busy=true;space=spaceEvent();focusedSpace(space);assert.ok(space.defaultPrevented);assert.equal(closedFeature,1);focusContext.busy=false;checks+=2;
+hasFeature=false;space=spaceEvent();focusedSpace(space);assert.ok(space.defaultPrevented);assert.equal(singleSpins,1);checks+=2;
+
 async function checkAutoSpins(){
   let spins=0,gaps=[],stoppedFunds=0;
   const model={active:true,pending:null,save_name:'auto-test',balance:'10000',completed_rounds:0,degenerate_mode:false};

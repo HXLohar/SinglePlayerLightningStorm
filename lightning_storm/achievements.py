@@ -26,6 +26,12 @@ def eligible(rule, target, history, mode):
     paid=not record['skipped'];playing=participated(record);value=multiplier(record)
     def consecutive(count, predicate):
         return len(history)>=count and all(predicate(r) for r in history[-count:])
+    if rule=='bad_decision':
+        if not record['skipped']:return False
+        if wheel['bonus'] in ('HotSpot','StormBonus'):
+            choice=details.get('observation_choice');options=details.get('options',[])
+            value=options[choice] if type(choice) is int and 0<=choice<len(options) else 0
+        return value>=int(target)
     if rule=='prophet':
         return consecutive(5,lambda r:r['skipped'] and r['payload']['result']['wheel']['number'] is None)
     if not paid:

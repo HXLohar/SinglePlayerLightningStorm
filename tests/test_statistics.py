@@ -28,8 +28,8 @@ class StatisticsTests(unittest.TestCase):
         result=summarize({'session':{'starting_balance':1000000,'balance':balance},'rounds':records})
         self.assertEqual([b['count'] for b in result['return_distribution']],[1,1,2,2,2,2,2,1])
         self.assertAlmostEqual(sum(b['percent'] for b in result['return_distribution']),100)
-        self.assertEqual(result['outcomes']['Fireball'],{'hits':13,'boosted_hits':13,'max_multiplier':10000,'max_payout':'100000'})
-        self.assertEqual(result['outcomes']['BatteryCharger'],{'hits':1,'boosted_hits':1,'max_multiplier':0,'max_payout':'0'})
+        self.assertEqual(result['outcomes']['Fireball'],{'hits':13,'boosted_hits':13,'max_multiplier':10000,'max_payout':'100000','percent':100*13/14})
+        self.assertEqual(result['outcomes']['BatteryCharger'],{'hits':1,'boosted_hits':1,'max_multiplier':0,'max_payout':'0','percent':100/14})
 
     def test_paid_skip_denominator_and_curve_reconcile(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -44,6 +44,8 @@ class StatisticsTests(unittest.TestCase):
         self.assertEqual(result['total_payout'],'600')
         self.assertAlmostEqual(result['gross_return'],600/630)
         self.assertEqual(result['net'],'-30')
+        self.assertAlmostEqual(result['outcomes']['Leaf']['percent'],200/3)
+        self.assertAlmostEqual(sum(row['percent'] for row in result['outcomes'].values()),100)
         self.assertEqual(result['max_drawdown'],'610')
         self.assertEqual([p['balance'] for p in result['balance_series']],['10000','9390','9390','9970'])
 
@@ -82,6 +84,7 @@ class StatisticsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, Session(directory) as session:
             result=summarize(read_session(session.path))
         self.assertIsNone(result['gross_return'])
+        self.assertTrue(all(row['percent']==0 for row in result['outcomes'].values()))
         self.assertEqual(result['net'],'0')
         self.assertEqual(len(result['balance_series']),1)
 

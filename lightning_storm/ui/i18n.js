@@ -3,6 +3,8 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  halveBets:['减半所有已下注金额，最低10','減半所有已下注金額，最低10','Halve all current bets, minimum 10','Reducir las apuestas a la mitad, mínimo 10'],
+  occurrenceRate:['出现率（含跳过回合）','出現率（含跳過回合）','Occurrence rate (including skipped rounds)','Frecuencia (incluye rondas saltadas)'],
   autoSpin:['自动旋转 ×10','自動旋轉 ×10','Auto-spin ×10','Giro automático ×10'],
   stopAuto:['停止自动旋转 · 剩余 {count}','停止自動旋轉 · 剩餘 {count}','Stop auto-spin · {count} left','Detener · Quedan {count}'],
   autoStoppedFunds:['余额不足，自动旋转已停止。','餘額不足，自動旋轉已停止。','Auto-spin stopped: insufficient balance.','Giro automático detenido: saldo insuficiente.'],
@@ -13,7 +15,7 @@ const messages={
   settings:['设定','設定','Settings','Ajustes'],
   doubleBets:['翻倍所有已下注金额','翻倍所有已下注金額','Double all current bets','Duplicar todas las apuestas'],
   achievements:['成就','成就','Achievements','Logros'],
-  achievementsHelp:['跨存档共享；除预言家外，跳过回合不能解锁。连续条件在单一存档内计算。','跨存檔共享；除預言家外，跳過回合不能解鎖。連續條件在單一存檔內計算。','Shared across saves. Skips cannot unlock achievements except Prophet. Streaks reset with each save.','Compartidos entre partidas. Los saltos no desbloquean logros salvo Profeta. Las rachas se reinician en cada partida.'],
+  achievementsHelp:['跨存档共享；除预言家与决策错误外，跳过回合不能解锁。连续条件在单一存档内计算。','跨存檔共享；除預言家與決策錯誤外，跳過回合不能解鎖。連續條件在單一存檔內計算。','Shared across saves. Skips cannot unlock achievements except Prophet and Bad decision. Streaks reset with each save.','Compartidos entre partidas. Los saltos no desbloquean logros salvo Profeta y Mala decisión. Las rachas se reinician en cada partida.'],
   achievementUnlocked:['成就解锁：{name}','成就解鎖：{name}','Achievement unlocked: {name}','Logro desbloqueado: {name}'],
   locked:['未解锁','未解鎖','Locked','Bloqueado'],
   unlocked:['已解锁','已解鎖','Unlocked','Desbloqueado'],

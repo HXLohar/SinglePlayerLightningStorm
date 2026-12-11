@@ -66,6 +66,8 @@ def summarize(archive):
                 outcome['max_payout']=str(max(int(outcome['max_payout']),win))
         if wheel['boost'] > 1:
             boosts[wheel['boost']] += 1
+    for outcome in outcomes.values():
+        outcome['percent']=100*outcome['hits']/len(rounds) if rounds else 0
     return {'rounds':len(rounds), 'paid_rounds':len(paid), 'skipped_rounds':len(rounds)-len(paid),
             'winning_paid_rounds':sum(r['payout'] > 0 for r in paid),
             'total_bet':str(wager), 'total_payout':str(payout), 'net':str(payout-wager),

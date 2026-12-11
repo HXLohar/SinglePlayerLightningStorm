@@ -13,19 +13,19 @@
 <body>
   <header>
     <div class="brand"><img class="game-logo" src="assets/game-logo.png" alt=""><div>LIGHTNING <b>STORM</b><small><span data-i18n="lab">單機實驗室 </span> ／ <span data-i18n="localPlay">／ LOCAL PLAY</span></small></div></div>
-    <nav data-i18n-aria="menu"><button id="play-tab" class="tab active" data-i18n="play">遊玩</button><button id="history-tab" disabled class="tab" data-i18n="history">統計與回顧</button><button id="achievements-button" class="tab achievements-button" aria-controls="achievements-view" data-i18n-aria="achievements"><span data-i18n="achievements">成就</span> <span id="achievement-count">0/34</span></button><button id="language-picker" class="tab settings-tab" aria-controls="settings-view" data-i18n-aria="settings"><span data-i18n="settings">設定</span><img src="assets/language-globe.png" alt="" aria-hidden="true"></button></nav>
+    <nav data-i18n-aria="menu"><button id="play-tab" class="tab active" data-i18n="play">遊玩</button><button id="history-tab" disabled class="tab" data-i18n="history">統計與回顧</button><button id="achievements-button" class="tab achievements-button" aria-controls="achievements-view" data-i18n-aria="achievements"><span data-i18n="achievements">成就</span> <span id="achievement-count">0/35</span></button><button id="language-picker" class="tab settings-tab" aria-controls="settings-view" data-i18n-aria="settings"><span data-i18n="settings">設定</span><img src="assets/language-globe.png" alt="" aria-hidden="true"></button></nav>
     <button id="bankroll-button" class="bank" aria-haspopup="dialog"><strong id="balance">10,000</strong><span>PTS</span></button>
   </header>
   <div class="notice"><span class="dot"></span><span data-i18n="modelNotice">本地單機 · 近似數值模型 </span><span id="save-label" data-i18n="startHint">開始新遊戲，每次從 10,000 分出發</span></div>
 
   <main id="play-view">
     <section class="panel betting" aria-labelledby="bet-heading">
-      <div class="section-head"><div><small data-i18n="placeBets">01 / PLACE YOUR BETS</small><h2 id="bet-heading" data-i18n="placeBets">配置下注</h2></div><span class="pill" data-i18n="freeChoice">自由選號</span></div>
-      <div class="bet-tools"><span><span data-i18n="chip">籌碼面額 </span><small data-i18n="chip">CHIP VALUE</small></span><button id="chip-picker" aria-haspopup="dialog"><img id="chip-image" src="assets/chip-10.png" alt=""><span id="chip-value">10</span></button></div>
+      <div class="section-head"><div><h2 id="bet-heading" data-i18n="placeBets">配置下注</h2></div><span class="pill" data-i18n="freeChoice">自由選號</span></div>
+      <div class="bet-tools"><span><span data-i18n="chip">籌碼面額 </span></span><button id="chip-picker" aria-haspopup="dialog"><img id="chip-image" src="assets/chip-10.png" alt=""><span id="chip-value">10</span></button></div>
       <div class="quick"><button id="full-cover" data-i18n="fullCover">全包</button><button id="odd-bets" data-i18n="odd">所有奇數</button><button id="even-bets" data-i18n="even">所有偶數</button><button id="clear-bets" data-i18n="clear">清空</button></div>
       <div id="number-bets" class="number-grid"></div>
       <div id="chaser-bets"></div>
-      <div class="wager"><span><span data-i18n="wager">本回合總下注</span><small id="wager-units"></small></span><strong id="wager">0<small> PTS</small></strong></div><button id="double-bets" class="double-bets" data-i18n-aria="doubleBets">×2</button>
+      <div class="wager"><span><span data-i18n="wager">本回合總下注</span><small id="wager-units"></small></span><strong id="wager">0<small> PTS</small></strong></div><div class="wager-adjust"><button id="double-bets" class="double-bets" data-i18n-aria="doubleBets">×2</button><button id="halve-bets" class="double-bets" data-i18n-aria="halveBets">/2</button></div>
 
     </section>
     <div class="center-column">
