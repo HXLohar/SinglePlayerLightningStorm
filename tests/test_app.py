@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from lightning_storm.app import GameAPI, transport, WINDOW_TITLES
-from lightning_storm.bonuses import hot_spot, lightning_storm, fireball
+from lightning_storm.bonuses import BonusResult, hot_spot, lightning_storm, fireball
 from lightning_storm.achievements import Achievements
 from lightning_storm.core import Bets, WheelResult, Session, read_session
 
@@ -28,6 +28,43 @@ class FixedModel:
 
 
 class AppTests(unittest.TestCase):
+    def test_pending_bet_deduction_does_not_count_as_a_settled_low(self):
+        self.model.bonus=BonusResult('Fireball',1,(6,),(),{})
+        pending=self.api.start_round('pending-low',asdict(Bets.from_numbers({1:990},base_bet=10)))['state']
+        self.assertEqual(pending['balance'],'100')
+        self.assertFalse(next(r for r in self.api.get_achievements()['achievements'] if r['id']=='comeback')['unlocked_at'])
+        self.api.reveal_wheel('pending-low')
+        self.assertFalse(next(r for r in self.api.get_achievements()['achievements'] if r['id']=='comeback')['unlocked_at'])
+        settled=self.api.complete_round('pending-low')['state']
+        self.assertEqual(settled['balance'],'59500')
+        self.assertFalse(next(r for r in self.api.get_achievements()['achievements'] if r['id']=='comeback')['unlocked_at'])
+
+    def test_comeback_remembers_the_settled_low_beyond_the_streak_window(self):
+        self.model.bonus=None
+        self.api.start_round('low',asdict(Bets.from_numbers({1:950},base_bet=10)))
+        self.assertEqual(self.settle('low')['state']['balance'],'500')
+        self.model.bonus=BonusResult('Fireball',1,(2,),(),{})
+        for i in range(12):
+            self.api.start_round(str(i),asdict(Bets.from_numbers({1:1},base_bet=10)))
+            self.settle(str(i))
+        self.assertTrue(all(r['balance_after']>500 for r in self.api._achievement_rounds))
+        self.model.bonus=BonusResult('Fireball',1,(4939,),(),{})
+        self.api.start_round('high',asdict(Bets.from_numbers({1:1},base_bet=10)))
+        self.assertFalse(next(r for r in self.api.get_achievements()['achievements'] if r['id']=='comeback')['unlocked_at'])
+        settled=self.settle('high')['state']
+        self.assertEqual(settled['balance'],'50000')
+        self.assertTrue(next(r for r in self.api.get_achievements()['achievements'] if r['id']=='comeback')['unlocked_at'])
+
+    def test_new_game_clears_the_previous_saves_settled_low(self):
+        self.model.bonus=None
+        self.api.start_round('low',asdict(Bets.from_numbers({1:950},base_bet=10)))
+        self.settle('low')
+        self.api.new_game()
+        self.model.bonus=BonusResult('Fireball',1,(6000,),(),{})
+        self.api.start_round('fresh-high',asdict(Bets.from_numbers({1:1},base_bet=10)))
+        self.settle('fresh-high')
+        self.assertFalse(next(r for r in self.api.get_achievements()['achievements'] if r['id']=='comeback')['unlocked_at'])
+
     def test_achievement_funding_snapshots_stars_until_the_next_game(self):
         Achievements(self.temp.name).unlock({'win_300','leaf_5'},'2026-12-11T02:00:00+08:00','other.sqlite')
         current=self.api.get_state()['state']

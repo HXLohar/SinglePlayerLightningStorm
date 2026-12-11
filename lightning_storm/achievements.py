@@ -36,6 +36,8 @@ def eligible(rule, target, history, mode):
         return consecutive(5,lambda r:r['skipped'] and r['payload']['result']['wheel']['number'] is None)
     if not paid:
         return False
+    if rule=='comeback':
+        return not mode and record['balance_after']>=50000 and details.get('settled_low_before',record['balance_before'])<=500
     if rule=='near_miss':
         sector=details.get('wheel_sector');order=details.get('wheel_number_order',[]);assignments=details.get('wheel_assignments',[])
         if wheel['number'] is not None or type(sector) is not int or not 1<=sector<=37 or sector%2!=1 or len(order)!=20 or len(assignments)!=20:
@@ -182,14 +184,17 @@ class Achievements:
             activation=archive['session'].get('degenerate_activated_at')
             if activation:new.extend(self.unlock({'degenerate'},activation,name))
             history=[]
+            settled_low=archive['session']['starting_balance']
             for record in archive['rounds']:
                 history.append(record);history=history[-10:]
                 record['payload']['result']['details'].setdefault('balance_floor',archive['session']['balance_floor'])
+                record['payload']['result']['details'].setdefault('settled_low_before',settled_low)
                 mode=record['payload']['result']['details'].get('degenerate_mode',bool(activation and datetime.fromisoformat(record['settled_at'])>=datetime.fromisoformat(activation)))
                 new.extend(self.record(history,mode,name))
+                settled_low=min(settled_low,record['balance_after'])
         return new
 
     def public(self):
         with self._lock():self.rows=self._read()
         known={row['id'] for row in self.catalog}
-        return [dict(row,stars=int(row['stars'])) for row in self.rows if row['id'] in known]
+        return sorted([dict(row,stars=int(row['stars'])) for row in self.rows if row['id'] in known],key=lambda row:row['stars'])

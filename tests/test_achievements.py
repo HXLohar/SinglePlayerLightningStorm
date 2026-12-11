@@ -24,6 +24,39 @@ def record(bonus=None, choice=0, *, value=500, name='Fireball', number=1, boost=
 
 
 class AchievementTests(unittest.TestCase):
+    def test_comeback_boundaries_and_mode(self):
+        r=record(balance=50000)
+        details=r['payload']['result']['details'];details['settled_low_before']=500
+        self.assertTrue(eligible('comeback','',[r],False))
+        self.assertFalse(eligible('comeback','',[r],True))
+        details['settled_low_before']=501
+        self.assertFalse(eligible('comeback','',[r],False))
+        details['settled_low_before']=500;r['balance_after']=49999
+        self.assertFalse(eligible('comeback','',[r],False))
+        r['balance_after']=50000;r['skipped']=True
+        self.assertFalse(eligible('comeback','',[r],False))
+
+    def test_comeback_recovery_scans_a_full_legacy_ledger_without_writing_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with Session(directory) as session:
+                session.record_round('low',Bets.from_numbers({1:950},base_bet=10),ResolvedRound(WheelResult()))
+                for i in range(12):
+                    session.record_round(str(i),Bets.from_numbers({1:1},base_bet=10),ResolvedRound(WheelResult(1,'Fireball'),2))
+                session.record_round('high',Bets.from_numbers({1:1},base_bet=10),ResolvedRound(WheelResult(1,'Fireball'),4939))
+                path=session.path
+            original=path.read_bytes();store=Achievements(directory);store.reconcile()
+            self.assertTrue(next(r for r in store.public() if r['id']=='comeback')['unlocked_at'])
+            self.assertEqual(path.read_bytes(),original)
+
+    def test_comeback_recovery_does_not_combine_two_saves(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with Session(directory) as first:
+                first.record_round('low',Bets.from_numbers({1:950},base_bet=10),ResolvedRound(WheelResult()))
+            with Session(directory) as second:
+                second.record_round('high',Bets.from_numbers({1:1},base_bet=10),ResolvedRound(WheelResult(1,'Fireball'),6000))
+            store=Achievements(directory);store.reconcile()
+            self.assertFalse(next(r for r in store.public() if r['id']=='comeback')['unlocked_at'])
+
     def test_catalog_wording_updates_preserve_existing_unlocks(self):
         with tempfile.TemporaryDirectory() as directory:
             store=Achievements(directory)
@@ -94,20 +127,26 @@ class AchievementTests(unittest.TestCase):
     def test_catalog_translations_ids_difficulty_and_cross_save_csv(self):
         with tempfile.TemporaryDirectory() as directory:
             a=Achievements(directory);b=Achievements(directory)
-            self.assertEqual(len(a.catalog),35)
+            self.assertEqual(len(a.catalog),36)
             for row in a.catalog:
                 for language in ('zh_Hans','zh_Hant','en','es'):
                     self.assertTrue(row['name_'+language]);self.assertTrue(row['description_'+language])
             same=[r for r in a.catalog if r['name_zh_Hant']=='雙喜臨門']
             self.assertEqual({r['id'] for r in same},{'double500','both_chasers'})
             self.assertEqual(next(r['stars'] for r in a.catalog if r['id']=='same_number'),'4')
+            public=a.public()
+            self.assertEqual([r['stars'] for r in public],sorted(r['stars'] for r in public))
+            self.assertEqual(next(r['stars'] for r in public if r['id']=='comeback'),5)
+            maximum=[r for r in public if r['rule']=='maximum']
+            self.assertEqual(len(maximum),5)
+            self.assertTrue(all(r['name_en'].startswith('MAX WIN — ') and r['name_es'].startswith('MAX WIN — ') for r in maximum))
             a.record([record(value=300)],False,'first.sqlite')
             b.unlock({'degenerate'},'2026-12-11T02:01:00+08:00','second.sqlite')
             rows={r['id']:r for r in Achievements(directory).public()}
             self.assertTrue(rows['win_300']['unlocked_at']);self.assertTrue(rows['degenerate']['unlocked_at'])
             self.assertEqual(rows['win_300']['save_name'],'first.sqlite')
             with a.path.open(encoding='utf-8-sig',newline='') as source:
-                self.assertEqual(len(list(csv.DictReader(source))),35)
+                self.assertEqual(len(list(csv.DictReader(source))),36)
 
     def test_multiplier_and_cash_thresholds_and_maximum_bonuses(self):
         for target in (300,500,1000,2000,3000,5000):

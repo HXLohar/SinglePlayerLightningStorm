@@ -70,6 +70,7 @@ class GameAPI:
         self._session = None
         self._pending = None
         self._last = None
+        self._settled_low = None
         self._recent = []
         self._window = None
         self._requests = {}
@@ -152,6 +153,7 @@ class GameAPI:
         self._session = Session(self._directory, model_version=self._model.version,temporary=True,
                                 achievement_stars=stars)
         self._last, self._requests = None, {}
+        self._settled_low = self._session.balance
         self._recent = []
         self._achievement_rounds = []
         return self._state()
@@ -232,6 +234,8 @@ class GameAPI:
         result.details['choice_method'] = p['choice_method']
         result.details['degenerate_mode'] = self._session.balance_floor < 0
         result.details['balance_floor'] = self._session.balance_floor
+        # Streak history keeps ten rounds; this settled minimum covers the whole save.
+        result.details['settled_low_before'] = self._settled_low
         if not self._last:
             result.details['model_configuration'] = self._model.configuration()
         record = self._session.record_round(p['id'], p['bets'], result, skipped=p['skipped'])
@@ -245,6 +249,7 @@ class GameAPI:
                             'final_summary':result.details.get('final_summary')})
         self._recent = self._recent[-10:]
         self._last, self._pending = record, None
+        self._settled_low=min(self._settled_low,record['balance_after'])
         self._achievement_rounds=(self._achievement_rounds+[record])[-10:]
         self._achievement_events.extend(self._achievements.record(self._achievement_rounds,self._session.balance_floor < 0,self._session.path.name))
 
