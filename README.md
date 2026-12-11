@@ -91,7 +91,7 @@ Monster 依使用者確認的規則：`+12 ×4 +4 = (12+4)×4 = 64×`。原始�
 Fireball 每輪重建數值和 Double 個數；Battery 重抽整組歷史初始配置，以樣本優先，沒有強制 Double 在前半段。模型限制與 EV／分布驗證見 [docs/MODEL_VALIDATION.md](docs/MODEL_VALIDATION.md)。
 Hot Spot 母盤、Fireball 物理係數、Storm 子集及 boost 個數仍含假設，不能聲稱已還原官方生成分布。
 
-目前 `approx-v10-fireball500` 模型已按 [LiveCasinoData](https://livecasinodata.com/games/lightning-storm/rtp) 與[公開規則](https://assets.lotoquebec.com/ressources/assets/v3/assets/blt8296e79a7001648c/bltbfd23ddc1131401b/681e39145c0fad54d95dac98/Lightning_Storm_EN.pdf)的理論 RTP 約束校準：每個號碼 95.13%、Storm Chaser 95.12%、X Chaser 95.13%、二十號加兩種 Chaser 的參考策略 95.1291%。依據是本機模型的解析期望，並非還原官方生成演算法；Hot Spot／Storm 假設事前隨機選擇。更新後 100 萬回合獨立模擬全包約 95.12%（95% 近似區間 93.99%–96.25%），短期 session 支付率會波動。
+目前 `approx-v11-unique-battery` 模型已按 [LiveCasinoData](https://livecasinodata.com/games/lightning-storm/rtp) 與[公開規則](https://assets.lotoquebec.com/ressources/assets/v3/assets/blt8296e79a7001648c/bltbfd23ddc1131401b/681e39145c0fad54d95dac98/Lightning_Storm_EN.pdf)的理論 RTP 約束校準：每個號碼 95.13%、Storm Chaser 95.12%、X Chaser 95.13%、二十號加兩種 Chaser 的參考策略 95.1291%。依據是本機模型的解析期望，並非還原官方生成演算法；Hot Spot／Storm 假設事前隨機選擇。更新後 100 萬回合獨立模擬全包約 94.99%（95% 近似區間 93.92%–96.06%），短期 session 支付率會波動。
 校準僅調整 boost 個數及各 Bonus 的 boost 倍率權重，沒有餘額／下注回饋或補發派彩。每局重新配號讓單號事前 RTP 相同；Chaser 自動代投當局對應的所有號碼，與原注合併。四種 Bonus 仍上限 10,000×、Storm 20,000×，無金額上限。重新開啟遊戲後使用新模型，舊存檔保留原模型版本與結果。
 
 ```powershell
@@ -146,3 +146,6 @@ Boost 的真實每輪個數與分配尚待全輪資料，近似模型在 2–5 �
 2026-12-11 導覽與存檔保留：遊玩、統計、成就及設定共用 tab 樣式；設定入口為文字＋地球儀，內含四語選擇及新遊戲。成就與設定均切換至獨立整頁，四個分頁互斥顯示並高亮目前頁面；選擇語言後留在設定頁，新遊戲則返回遊玩。右上角不再顯示獨立新遊戲按鈕。遊玩頁按視窗高度排版，最小視窗的下注與操作按鈕完整可見，沒有頁面縱向捲動；統計頁維持可捲動。
 
 新遊戲的 SQLite 一開始標示為暫存。完成至少 10 回合（含跳過），或實際結算餘額曾達到 20,000 PTS，才永久保留；達標後即使餘額下跌仍保留。未達標的暫存會在新遊戲或正常關閉後移除，成就仍保留在全域 CSV。若成就 CSV 暫時無法寫入，先保留已關閉暫存，待下次啟動回補成就後清理；不會刪除其他執行中視窗的暫存。強制終止可能留下 active 暫存，這些不會列為其他存檔；舊版沒有暫存標記的既有存檔維持保留。研究／展示模式的固定樣本檔不受遊戲 UI 的暫存規則影響。
+
+
+2026-12-11 電池初始值修正：原始 219 組訓練配置中，排除 132 組含重複 Regular 初始值的盤面，保留 87 組整盤抽樣；九個普通初始值各不相同，Global ×2 符號獨立。重新擬合配置與 boost 權重，保留原無 boost EV 約 21.1612× 及號碼／Chaser RTP 目標。約束針對初始值，部分電池翻倍或封頂後的顯示值仍可能相同。既有存檔的歷史結果不變。

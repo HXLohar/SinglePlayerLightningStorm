@@ -83,11 +83,11 @@ def render(report):
     battery = config['battery']
     fireball = config['fireball']
     lines += ['', 'CDF 距離比較整個派彩分布，不是顯著性檢驗。Storm 三道在同一回合內相關，EV 信賴區間以回合重抽樣；小樣本及極端尾部仍有很大不確定性。', '',
-              '## Battery Charge：以樣本優先', '',
-              f"訓練資料有 {battery['training_configurations']} 組完整無 boost 初始配置，整組重抽，保留順序、低額值與大額值之間的關係；不把每顆獨立隨機。配置可重複，並非已識別所有可能盤面。",
+              '## Battery Charge：普通初始值互異的整組樣本', '',
+              f"原始訓練資料有 {battery['source_configurations']} 組完整無 boost 初始配置；依使用者要求排除 {battery['excluded_repeated_regular_values']} 組普通初始值重複的盤面，保留 {battery['training_configurations']} 組。九個 Regular 初始值各不相同，Global ×2 符號不算普通數值；整組重抽保留順序與數值關係，不把每顆獨立隨機。這是本地生成約束，並非已識別所有官方可能盤面。",
               f"唯一 Double 的位置次數（從 1 開始）：`{json.dumps(battery['global_positions_1_based'], sort_keys=True)}`。",
-              f"至少兩顆 2×–10×：{battery['multiple_low_2_to_10_count']} 組；前後五顆各至少一顆 30×–100×：{battery['high_30_to_100_in_each_half_count']} 組。這些是原始訓練頻數，生成時權重會為 EV 校準而略調。",
-              '使用者明確選擇樣本優先，因此未依少量個人觀察刪去不符合前半段限制的配置。紅／綠 3:1 是使用者提供的輪盤估計，並非由終止後截斷的事件頻率直接估計。整組配置以最小 KL 指數傾斜配合訓練 EV。', '',
+              f"至少兩顆 2×–10×：{battery['multiple_low_2_to_10_count']} 組；前後五顆各至少一顆 30×–100×：{battery['high_30_to_100_in_each_half_count']} 組。這些是篩選後配置頻數，生成時權重另為原始訓練 EV 校準。",
+              '保留原始完整樣本的 EV 作校準目標；只新增普通初始值互異約束，不強制 Double 位於前半段。紅／綠 3:1 是使用者提供的輪盤估計，並非由終止後截斷的事件頻率直接估計。整組配置以最小 KL 指數傾斜配合訓練 EV。', '',
               '## Fireball：每輪重建盤面', '',
               '影片只有一次落球、10× 結果，沒有 Double，不能據此推定每格真實落點率。16 排交錯 10／9 格扣除中央三個遮擋，留下 149 格；數值與 Double 位置每輪重新生成。',
               f"影片單一盤面每格等機率的條件 EV 為 {fireball['reference_single_board_uniform_ev']:.4f}×，只作參照。該張盤面的 12 個 Double 轉為每格機率先驗 12/149，生成時 Double 個數會變動；這個先驗不是官方機率。",

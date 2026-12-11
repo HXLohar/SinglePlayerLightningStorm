@@ -25,18 +25,21 @@ class ModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tilt_weights([1, 2], 3)
 
-    def test_battery_keeps_all_configurations_and_later_double_evidence(self):
+    def test_battery_has_unique_initial_values_and_keeps_later_double_evidence(self):
         m = self.model
-        self.assertEqual(len(m.batteries), 219)
+        self.assertEqual(m.battery_source_count, 219)
+        self.assertEqual(len(m.batteries), 87)
+        self.assertTrue(all(len({v for k,v in b if k == 'Regular'}) == 9 for b in m.batteries))
         self.assertTrue(any(any(k == 'Global' for k,v in b[5:]) for b in m.batteries))
         self.assertEqual(set(sum(k == 'Global' for k,v in b) for b in m.batteries), {1})
         boards = set()
         colors = Counter()
         for _ in range(3000):
             result = m.bonus('BatteryCharger')
+            self.assertEqual(len({v for k,v in result.metadata['batteries'] if k == 'Regular'}), 9)
             boards.add(result.metadata['batteries'])
             colors.update(result.metadata['outcomes'])
-        self.assertGreater(len(boards), 100)
+        self.assertGreater(len(boards), 50)
         self.assertAlmostEqual(colors['green']/sum(colors.values()), .25, delta=.025)
 
     def test_fireball_boards_vary_values_and_double_counts(self):

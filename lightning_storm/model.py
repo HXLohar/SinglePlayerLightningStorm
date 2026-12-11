@@ -122,7 +122,7 @@ class ApproximateModel:
             self.targets[name] = fmean(fmean(o[1] for o in r['bonus']['o']) if name == 'StormBonus' else r['payout'] for r in sample)
         fingerprint = canonical({'sources': manifest['sources'], 'reference': self.reference,
                                  'physics': self.physics, 'split': metrics['split_utc'], 'rtp_targets':TARGETS})
-        self.version = 'approx-v10-fireball500-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
+        self.version = 'approx-v11-unique-battery-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
         self.split = metrics['split_utc']
         numbered = [r for r in self.training if r['outcome'] != 'Leaf']
         boosted = [r for r in numbered if r['boost']]
@@ -156,6 +156,9 @@ class ApproximateModel:
             elif bonus.get('type') == 'MonsterMash':
                 self.monsters.append(tuple((bonus[k]['multiplierType'],
                                             bonus[k]['multiplier']) for k in ('topReel', 'middleReel', 'bottomReel')))
+        self.battery_source_count = len(self.batteries)
+        # Keep whole observed boards while enforcing distinct Regular initial values.
+        self.batteries = [b for b in self.batteries if len({v for k,v in b if k == 'Regular'}) == 9]
         self.battery_weights = tilt_weights([battery_ev(b) for b in self.batteries], self.targets['BatteryCharger'])
         # Keep observed reel-type relationships, with the newly requested value support.
         self.monsters=[tuple((kind,max(1,min(50,value)) if kind=='Regular' else max(4,min(6,value))) for kind,value in reels) for reels in self.monsters]
@@ -319,7 +322,7 @@ class ApproximateModel:
                     break
             return self._tag(battery_charger(batteries, outcomes, boost=boost),
                              green_probability=.25,
-                             approximation='whole empirical initial configs, 3:1 red/green, minimum-KL EV calibration')
+                             approximation='whole empirical configs with unique Regular initial values, 3:1 red/green, minimum-KL EV calibration')
         if name == 'MonsterMash':
             index = self._pick(range(len(self.monsters)), self.monster_weights)
             return self._tag(monster_mash(self.monsters[index], boost=boost),
@@ -388,10 +391,12 @@ class ApproximateModel:
                 'boost_value_probabilities':self.boost_value_weights,
                 'boost_values': self.boost_values, 'battery_green_probability': .25,
                 'battery': {'training_configurations': len(self.batteries),
+                            'source_configurations': self.battery_source_count,
+                            'excluded_repeated_regular_values': self.battery_source_count-len(self.batteries),
                             'global_positions_1_based': dict(Counter(i+1 for b in self.batteries for i, (k, _) in enumerate(b) if k == 'Global')),
                             'multiple_low_2_to_10_count': sum(sum(k == 'Regular' and 2 <= v <= 10 for k,v in b) >= 2 for b in self.batteries),
                             'high_30_to_100_in_each_half_count': sum(all(any(k == 'Regular' and 30 <= v <= 100 for k,v in h) for h in (b[:5],b[5:])) for b in self.batteries),
-                            'policy': 'resample complete training configurations, minimum-KL tilt to training EV; no observation-based filtering'},
+                            'policy': 'resample complete training configurations with nine distinct Regular initial values; minimum-KL tilt to original training EV'},
                 'storm': {'regular_top':400,'regulars':(400,30,50,200,15,20,100,10),'factors':STORM_FACTORS,
                           'conditional_factor_probabilities':self.storm_factor_probabilities,
                           'policy':'at most one Global per strike; categorical 1/2/3/5 fitted to unboosted training counts; fixed user-specified Regular board; subsets match joint empirical sums'},

@@ -1,5 +1,5 @@
 {
-  "version": "approx-v10-fireball500-c1566d53f0ca",
+  "version": "approx-v11-unique-battery-c1566d53f0ca",
   "status": "explicit approximate model, not provider-certified",
   "payout_policy": "effective stake times final multiplier; no separate return of stake, user confirmed",
   "training_before_utc": "2026-12-09T00:00:00+00:00",
@@ -21,24 +21,24 @@
   "feature_layout": [
     "BatteryCharger",
     "BatteryCharger",
-    "HotSpot",
-    "MonsterMash",
-    "Fireball",
-    "Fireball",
     "StormBonus",
-    "MonsterMash",
+    "Fireball",
+    "Fireball",
     "BatteryCharger",
-    "MonsterMash",
     "HotSpot",
-    "HotSpot",
+    "BatteryCharger",
     "BatteryCharger",
     "Fireball",
     "MonsterMash",
+    "HotSpot",
+    "BatteryCharger",
+    "HotSpot",
     "Fireball",
-    "BatteryCharger",
-    "BatteryCharger",
     "MonsterMash",
-    "HotSpot"
+    "MonsterMash",
+    "MonsterMash",
+    "HotSpot",
+    "MonsterMash"
   ],
   "feature_layout_policy": "feature positions and number labels are shuffled after bets lock each round",
   "training_no_boost_ev_targets": {
@@ -356,20 +356,22 @@
   ],
   "battery_green_probability": 0.25,
   "battery": {
-    "training_configurations": 219,
+    "training_configurations": 87,
+    "source_configurations": 219,
+    "excluded_repeated_regular_values": 132,
     "global_positions_1_based": {
-      "1": 33,
-      "3": 31,
-      "6": 31,
-      "7": 33,
-      "2": 22,
-      "5": 27,
-      "4": 19,
-      "8": 23
+      "7": 15,
+      "2": 8,
+      "3": 15,
+      "1": 16,
+      "6": 8,
+      "8": 10,
+      "5": 9,
+      "4": 6
     },
-    "multiple_low_2_to_10_count": 219,
-    "high_30_to_100_in_each_half_count": 129,
-    "policy": "resample complete training configurations, minimum-KL tilt to training EV; no observation-based filtering"
+    "multiple_low_2_to_10_count": 87,
+    "high_30_to_100_in_each_half_count": 60,
+    "policy": "resample complete training configurations with nine distinct Regular initial values; minimum-KL tilt to original training EV"
   },
   "storm": {
     "regular_top": 400,
