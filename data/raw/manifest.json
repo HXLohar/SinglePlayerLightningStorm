@@ -1,0 +1,42 @@
+﻿{
+    "sources":  [
+                    {
+                        "rows":  5600,
+                        "path":  "casinodrop-history.json",
+                        "url":  "https://casinodrop.com/tracker/lightningstorm-history.json",
+                        "sha256":  "7c2fe0612daeaa85fce1c506151af510b26f56c147087a84f477e22e92a53da0",
+                        "total":  null
+                    },
+                    {
+                        "rows":  1000,
+                        "path":  "casinoscores-000.json",
+                        "url":  "https://api-cs.casino.org/svc-evolution-game-events/api/lightningstorm?page=0\u0026size=1000\u0026sort=data.settledAt,desc\u0026duration=72\u0026wheelResults=StormBonus,Fireball,MonsterMash,HotSpot,BatteryCharger,EvoLeaf",
+                        "sha256":  "c64b0507ebf2862a379e3dd51e267347cd5cb1ee243e3074fa8056b73ad30838",
+                        "total":  "3066"
+                    },
+                    {
+                        "rows":  1000,
+                        "path":  "casinoscores-001.json",
+                        "url":  "https://api-cs.casino.org/svc-evolution-game-events/api/lightningstorm?page=1\u0026size=1000\u0026sort=data.settledAt,desc\u0026duration=72\u0026wheelResults=StormBonus,Fireball,MonsterMash,HotSpot,BatteryCharger,EvoLeaf",
+                        "sha256":  "1441ea261c11de4af43bde2f0f644301f647a1c7a8bfebb39d5c34fbea8f1210",
+                        "total":  "3067"
+                    },
+                    {
+                        "rows":  1000,
+                        "path":  "casinoscores-002.json",
+                        "url":  "https://api-cs.casino.org/svc-evolution-game-events/api/lightningstorm?page=2\u0026size=1000\u0026sort=data.settledAt,desc\u0026duration=72\u0026wheelResults=StormBonus,Fireball,MonsterMash,HotSpot,BatteryCharger,EvoLeaf",
+                        "sha256":  "59ab70b2354218470ad6bdedb4f007db89b86078e36f564cf9f3f2dda009ae66",
+                        "total":  "3067"
+                    },
+                    {
+                        "rows":  67,
+                        "path":  "casinoscores-003.json",
+                        "url":  "https://api-cs.casino.org/svc-evolution-game-events/api/lightningstorm?page=3\u0026size=1000\u0026sort=data.settledAt,desc\u0026duration=72\u0026wheelResults=StormBonus,Fireball,MonsterMash,HotSpot,BatteryCharger,EvoLeaf",
+                        "sha256":  "0f0f993d2825dc255a083588598647f4d2ea6abc010dbdd59de0d02bd2d20ebd",
+                        "total":  "3067"
+                    }
+                ],
+    "fetched_at":  "2026-12-10T10:24:02.5355696+00:00",
+    "attribution":  "CasinoDrop (casinodrop.com), upstream CasinoScores; public round records, not Evolution internal probabilities.",
+    "mirror_license":  "https://creativecommons.org/licenses/by/4.0/"
+}

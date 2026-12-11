@@ -1,0 +1,63 @@
+{
+  "provenance": {
+    "source": "User supplied images and D:/OBS/2026-12-10 20-55-33.mp4, inspected 2026-12-10",
+    "status": "Manual numeric transcription and approximate geometry, not provider-certified assets",
+    "fireball_video_seconds": 23.183333,
+    "fireball_observed_final": 10,
+    "fireball_observed_relaunches": 0
+  },
+  "hotspot": {
+    "rows": 12,
+    "columns": 9,
+    "two_peak_probability": 0.2,
+    "two_peak_probability_status": "Approximation of user's mostly one 100x, occasionally two description",
+    "board": [
+      [5,7,7,7,7,7,7,7,5],
+      [7,7,10,10,15,10,10,7,7],
+      [7,10,15,20,20,20,15,10,7],
+      [10,15,20,40,40,40,20,15,10],
+      [10,15,20,50,100,40,20,15,10],
+      [15,20,40,50,100,50,40,20,10],
+      [10,15,20,40,50,40,20,15,10],
+      [10,15,20,20,40,20,20,15,10],
+      [7,10,15,15,20,15,15,10,7],
+      [7,7,7,10,10,10,7,7,7],
+      [3,5,7,7,7,7,7,5,3],
+      [3,3,5,5,5,5,5,3,3]
+    ]
+  },
+  "fireball": {
+    "values_vary_each_round": true,
+    "double_count_varies_each_round": true,
+    "double_probability_prior": 0.08053691275167785,
+    "double_probability_prior_status": "12/149 from one observed board; not an identified official probability",
+    "double_encoding": null,
+    "blocked_encoding": "blocked",
+    "rows": [
+      [5,75,20,100,20,10,null,10,30,100],
+      [null,20,15,75,75,20,15,20,20],
+      [20,10,50,50,30,20,60,50,50,15],
+      [20,20,15,50,125,30,30,15,20],
+      [20,15,20,30,30,15,75,20,15,30],
+      [30,30,15,125,null,20,10,60,5],
+      [20,15,15,50,30,15,50,100,50,15],
+      [60,60,20,50,"blocked",null,15,30,15],
+      [15,10,15,30,"blocked","blocked",30,15,20,5],
+      [20,20,50,30,null,15,30,50,null],
+      [15,10,null,30,15,15,null,20,15,15],
+      [20,15,5,125,30,50,100,20,60],
+      [10,null,5,60,30,15,60,20,200,null],
+      [null,20,50,100,125,20,30,10,15],
+      [30,20,30,20,50,20,null,30,10,10],
+      [50,15,75,30,50,50,20,75,5]
+    ]
+  },
+  "battery": {
+    "red_probability": 0.75,
+    "green_probability": 0.25,
+    "source": "User estimate from red/green wheel; initial configurations from training history",
+    "observations_not_hard_constraints": ["Double appears in first half", "multiple 2x..10x values", "at least one 30x..100x in each half"],
+    "policy": "User prefers historical evidence when small personal observation sample disagrees; do not filter configurations"
+  },
+  "storm": {"globals": [2,3,5], "multiple_globals": true, "source": "User confirmed multiple lit Global values multiply"}
+}
