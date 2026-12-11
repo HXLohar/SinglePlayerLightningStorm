@@ -82,7 +82,7 @@ Y 軸無負值時下限為 0；有可見負值時向下延伸並在零點畫白�
 | Bonus 顯示 | 五種結果、Hot Spot 108 格／九格 ×2、Storm 三道與 Chaser 合併均驗證 |
 | 跳過限制 | 連五、任意二十內十次、最舊回合離開視窗的邊界均驗證 |
 | 唯讀回顧 | 翻頁／篩選、曲線重算、損壞檔隔離與檔案 SHA-256 讀前讀後不變 |
-| 語言與演出 | 四語操作／Bonus／統計切換、1158 項翻譯、占位符、快捷鍵及圖表刻度檢查、紅綠輪盤、虛擬條帶、結算區與空格鍵 |
+| 語言與演出 | 四語操作／Bonus／統計切換、1155 項翻譯、占位符、快捷鍵及圖表刻度檢查、紅綠輪盤、虛擬條帶、結算區與空格鍵 |
 | 本地資產及視窗 | 沒有遠端資源；1050×740 最小視窗無水平溢出，各 Bonus 完整顯示且無內部捲動 |
 | 籌碼與轉盤 | 彈窗選用即關閉、混合面額、奇／偶快捷、整筆移除、逐局重排非相鄰 Bonus、號碼維持環形 1–20、0.5 秒／0.2 秒／0.5 秒分階段配置、不額外扣費、0.4 秒／圈與結果格位一致 |
 | 假想曲線 | 三條有色虛線、Y 軸從零起、12,000 最低上限、峰值 ×1.05、跨局均值精度、Chaser／跳過與負餘額均驗證 |
@@ -168,4 +168,4 @@ py -3.14 -W error::ResourceWarning -m unittest discover -s tests -v
 Git 將 /saves/ 設為忽略並移除所有已跟蹤存檔、成就進度與偏好檔；git rm --cached 保留本地檔案。一般刪除只移除最新版本中的目錄，不改寫舊提交歷史。
 
 
-2026-12-11 文案與快取清理：技術不佳／技術糟糕／天譴之人的英文名稱改為 Skill issue／Serious skill issue／Doomed to downfall，西語依英文改為 Problema de habilidad／Grave problema de habilidad／Condenado a la ruina。成就 ID、星級及進度不變。餘額圖英文均值標籤為 Avg，西語為 Prom.。轉盤底部結算後不再重複命中名稱；跳過回合以黃色標籤顯示「跳過回合」，新遊戲及下一回合會清除標籤。既有 42 個 .pyc 檔只從 Git 索引移除，本地保留，忽略規則涵蓋 __pycache__ 與 Python 字節碼。
+2026-12-11 文案與快取清理：技術不佳／技術糟糕／天譴之人的英文名稱改為 Skill issue／Serious skill issue／Doomed to downfall，西語依英文改為 Problema de habilidad／Grave problema de habilidad／Condenado a la ruina。成就 ID、星級及進度不變。餘額圖英文均值標籤為 Avg，西語為 Prom.。轉盤底部不顯示重排、倍率配置、旋轉或命中結果提示；跳過回合從開始配置至結算都顯示黃色「跳過回合」標籤，新遊戲及下一個非跳過回合會清除標籤。既有 42 個 .pyc 檔只從 Git 索引移除，本地保留，忽略規則涵蓋 __pycache__ 與 Python 字節碼。
