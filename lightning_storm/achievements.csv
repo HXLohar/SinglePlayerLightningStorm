@@ -1,6 +1,6 @@
 id,rule,target,stars,name_zh_Hans,name_zh_Hant,name_en,name_es,description_zh_Hans,description_zh_Hant,description_en,description_es
 degenerate,mode,,1,退化模式,退化模式,Degenerate mode,Modo degenerado,激活退化模式。,啟用退化模式。,Activate degenerate mode.,Activa el modo degenerado.
-super_degenerate,debt,,3,超级退化,超級退化,Super degenerate,Degeneración extrema,"激活退化模式，结算余额达到 −30,000 PTS。","啟用退化模式，結算餘額達到 −30,000 PTS。","Reach a settled balance of −30,000 PTS in degenerate mode.",Alcanza un saldo liquidado de −30.000 PTS en modo degenerado.
+super_degenerate,debt,,3,超级退化,超級退化,Super degenerate,Degeneración extrema,激活退化模式，并达到本存档的最大负债金额。,啟用退化模式，並達到本存檔的最大負債金額。,Reach this save’s maximum debt in degenerate mode.,Alcanza la deuda máxima de esta partida en modo degenerado.
 bad_battery,bad_battery,,3,劣质电池,劣質電池,Poor battery,Batería defectuosa,无 boost，第一颗 2× 电池变绿并结束。,無 boost，第一顆 2× 電池變綠並結束。,"Without a wheel boost, stop on the first 2× battery with green.","Sin boost de ruleta, termina en verde en la primera batería de 2×."
 good_battery,good_battery,,4,优质电池,優質電池,Premium battery,Batería de calidad,激活电池 ×2 后赢得原值 100 的电池。,啟動電池 ×2 後贏得原值 100 的電池。,"Activate Battery ×2, then win the battery originally worth 100.",Activa el ×2 y gana la batería cuyo valor original era 100.
 storm_top,storm_top,,3,最大的风暴,最大的風暴,The greatest storm,La mayor tormenta,选中的闪电必须击中顶部倍率。,選中的閃電必須擊中頂部倍率。,Your selected strike must hit the top value.,El rayo elegido debe alcanzar el valor superior.

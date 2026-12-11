@@ -3,6 +3,8 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  newGameFunding:['已解锁 {stars}★ · 下局开局 {bankroll} PTS · 退化负债上限 {debt} PTS','已解鎖 {stars}★ · 下局開局 {bankroll} PTS · 退化負債上限 {debt} PTS','Unlocked: {stars}★ · Next bankroll: {bankroll} PTS · Degenerate debt limit: {debt} PTS','Desbloqueadas: {stars}★ · Próximo saldo: {bankroll} PTS · Límite de deuda: {debt} PTS'],
+  starFundingRule:['每星增加250 PTS开局资金及500 PTS退化额度，新游戏生效。','每星增加250 PTS開局資金及500 PTS退化額度，新遊戲生效。','Each star adds 250 PTS to the starting bankroll and 500 PTS to the debt limit, effective next game.','Cada estrella añade 250 PTS al saldo inicial y 500 PTS al límite de deuda, a partir de la próxima partida.'],
   skippedRound:['跳过回合','跳過回合','Round skipped','Ronda saltada'],
   halveBets:['减半所有已下注金额，最低10','減半所有已下注金額，最低10','Halve all current bets, minimum 10','Reducir las apuestas a la mitad, mínimo 10'],
   occurrenceRate:['出现率（含跳过回合）','出現率（含跳過回合）','Occurrence rate (including skipped rounds)','Frecuencia (incluye rondas saltadas)'],
@@ -26,7 +28,7 @@ const messages={
   returnDistribution:['回合支付分布','回合支付分佈','Round return distribution','Distribución del retorno por ronda'],
   returnDistributionHelp:['按每回合总奖金 ÷ 总成本分组，不含跳过回合。','按每回合總獎金 ÷ 總成本分組，不含跳過回合。','Total payout divided by total round cost; skipped rounds excluded.','Premio total dividido entre coste total de la ronda; sin rondas saltadas.'],
   degenerate:['退化模式','退化模式','Degenerate mode','Modo degenerado'],
-  degeneratePrompt:['激活本存档的退化模式？激活后可下注至余额 −30,000 PTS；新游戏恢复普通模式。','啟用本存檔的退化模式？啟用後可下注至餘額 −30,000 PTS；新遊戲恢復普通模式。','Enable degenerate mode for this save? Bets may reduce your balance to −30,000 PTS. New games start in normal mode.','¿Activar el modo degenerado en esta partida? Podrás apostar hasta un saldo de −30.000 PTS. Las partidas nuevas comienzan en modo normal.'],
+  degeneratePrompt:['激活本存档的退化模式？激活后最低余额为 {limit} PTS；新游戏恢复普通模式。','啟用本存檔的退化模式？啟用後最低餘額為 {limit} PTS；新遊戲恢復普通模式。','Enable degenerate mode for this save? Your minimum balance will be {limit} PTS. New games start in normal mode.','¿Activar el modo degenerado en esta partida? El saldo mínimo será de {limit} PTS. Las partidas nuevas comienzan en modo normal.'],
   activate:['激活','啟用','Activate','Activar'],
   cancel:['取消','取消','Cancel','Cancelar'],
   randomPick:['机选','機選','Random pick','Elección aleatoria'],
@@ -42,7 +44,7 @@ const messages={
   language:['语言','語言','Language','Idioma'],
   modelNotice:['本地单机 · 近似数值模型','本地單機 · 近似數值模型','Local play · Approximate model','Juego local · Modelo aproximado'],
   modelDescription:['历史数据校准的近似模型，部分生成参数未公开。','歷史資料校準的近似模型，部分生成參數未公開。','An approximate model fitted to historical data; some parameters are unpublished.','Modelo aproximado ajustado a datos históricos; algunos parámetros no son públicos.'],
-  startHint:['新游戏从 10,000 分开始','新遊戲從 10,000 分開始','New games start with 10,000 PTS','Cada partida empieza con 10.000 PTS'],
+  startHint:['新游戏开局资金随成就星数增加','新遊戲開局資金隨成就星數增加','Starting bankroll grows with achievement stars','El saldo inicial aumenta con las estrellas de logros'],
   recent:['最近 10 回合','最近 10 回合','Last 10 rounds','Últimas 10 rondas'],
   noRounds:['尚无已完成回合','尚無已完成回合','No completed rounds yet','Aún no hay rondas completadas'],
   placeBets:['配置下注','配置下注','Place your bets','Haz tus apuestas'],

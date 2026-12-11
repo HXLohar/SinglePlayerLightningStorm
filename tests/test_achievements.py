@@ -54,6 +54,7 @@ class AchievementTests(unittest.TestCase):
                 self.assertEqual({int(row['target']) for row in earned},{n for n in targets if n<=old_target})
                 self.assertTrue(all(row['save_name']=='old.sqlite' and row['round_sequence']=='8' for row in earned))
                 self.assertEqual(updated.count,len(earned))
+                self.assertEqual(updated.total_stars,sum(row['stars'] for row in earned))
                 self.assertEqual(updated.public(),Achievements(directory).public())
 
     def test_near_miss_uses_physical_neighbors_and_requires_a_paid_badbeat(self):
@@ -209,6 +210,17 @@ class AchievementTests(unittest.TestCase):
             store=Achievements(directory);store.reconcile()
             row=next(row for row in store.public() if row['id']=='bad_decision')
             self.assertTrue(row['unlocked_at'])
+
+    def test_super_degenerate_recovery_uses_the_saved_scaled_limit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with Session(directory,achievement_stars=2) as session:
+                session.enable_degenerate()
+                session.record_round('before-limit',Bets.from_numbers({1:4050},base_bet=10),ResolvedRound(WheelResult()))
+                store=Achievements(directory);store.reconcile()
+                self.assertFalse(next(row for row in store.public() if row['id']=='super_degenerate')['unlocked_at'])
+                session.record_round('limit',Bets.from_numbers({1:100},base_bet=10),ResolvedRound(WheelResult()))
+            store.reconcile()
+            self.assertTrue(next(row for row in store.public() if row['id']=='super_degenerate')['unlocked_at'])
 
     def test_skips_only_unlock_explicit_skip_achievements(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -114,7 +114,8 @@ CREATE TABLE session (
     starting_balance TEXT NOT NULL, balance TEXT NOT NULL,
     model_version TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('active','closed')),
     balance_floor TEXT NOT NULL DEFAULT '0', degenerate_activated_at TEXT,
-    temporary INTEGER NOT NULL DEFAULT 0
+    temporary INTEGER NOT NULL DEFAULT 0,
+    achievement_stars INTEGER NOT NULL DEFAULT 0, debt_limit TEXT NOT NULL DEFAULT '30000'
 );
 CREATE TABLE rounds (
     sequence INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE,
@@ -147,9 +148,12 @@ class Session:
     arrive on different threads. Final amounts, including losing bets, commit together.
     """
 
-    def __init__(self, directory='saves', *, model_version='rules-only-pending-review', temporary=False):
+    def __init__(self, directory='saves', *, model_version='rules-only-pending-review', temporary=False, achievement_stars=0):
         if not isinstance(model_version, str) or not model_version.strip():
             raise ValueError('A model version is required')
+        self.achievement_stars = integer(achievement_stars, 'achievement stars', 0, 2**63-1)
+        self.starting_balance = 10000+250*self.achievement_stars
+        self.debt_limit = 30000+500*self.achievement_stars
         directory = Path(directory)
         directory.mkdir(parents=True, exist_ok=True)
         now = datetime.now().astimezone()
@@ -163,9 +167,9 @@ class Session:
         self._db.execute('PRAGMA synchronous=FULL')
         with self._db:
             self._db.executescript(SCHEMA)
-            self._db.execute('INSERT INTO session (id,created_at,closed_at,starting_balance,balance,model_version,status) VALUES (?, ?, NULL, 10000, 10000, ?, ?)',
-                             (session_id, now.isoformat(), model_version, 'active'))
-            self._db.execute('UPDATE session SET temporary=?',(int(temporary),))
+            self._db.execute('INSERT INTO session (id,created_at,closed_at,starting_balance,balance,model_version,status,temporary,achievement_stars,debt_limit) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)',
+                             (session_id, now.isoformat(), str(self.starting_balance), str(self.starting_balance), model_version, 'active',
+                              int(temporary),self.achievement_stars,str(self.debt_limit)))
 
     @property
     def temporary(self):
@@ -183,7 +187,7 @@ class Session:
         with self._lock:
             self._require_open()
             with self._db:
-                self._db.execute("UPDATE session SET balance_floor='-30000',degenerate_activated_at=COALESCE(degenerate_activated_at,?)",
+                self._db.execute("UPDATE session SET balance_floor='-' || debt_limit,degenerate_activated_at=COALESCE(degenerate_activated_at,?)",
                                  (datetime.now().astimezone().isoformat(),))
 
     @property
@@ -241,7 +245,7 @@ class Session:
                 self._db.execute('INSERT INTO rounds (request_id,settled_at,skipped,total_bet,effective_stake,payout,balance_before,balance_after,payload) VALUES (?,?,?,?,?,?,?,?,?)',
                                  (request_id, datetime.now().astimezone().isoformat(), int(skipped), str(cost), str(effective), str(payout), str(before), str(after), payload))
                 self._db.execute('UPDATE session SET balance=?', (str(after),))
-                self._db.execute('UPDATE session SET temporary=0 WHERE ? OR (SELECT COUNT(*) FROM rounds)>=10',(after>=20000,))
+                self._db.execute('UPDATE session SET temporary=0 WHERE ? OR (SELECT COUNT(*) FROM rounds)>=10',(after>=2*self.starting_balance,))
             return record_dict(self._db.execute('SELECT * FROM rounds WHERE request_id=?', (request_id,)).fetchone())
 
     def close(self, *, discard_temporary=True):
@@ -273,6 +277,8 @@ def read_session(path):
         session = dict(db.execute('SELECT * FROM session').fetchone())
         session['balance_floor'] = int(session.get('balance_floor', 0))
         session['temporary'] = bool(session.get('temporary',False))
+        session['achievement_stars'] = int(session.get('achievement_stars',0))
+        session['debt_limit'] = int(session.get('debt_limit',30000))
         for name in ('starting_balance', 'balance'):
             session[name] = int(session[name])
         records = [record_dict(row) for row in db.execute('SELECT * FROM rounds ORDER BY sequence')]

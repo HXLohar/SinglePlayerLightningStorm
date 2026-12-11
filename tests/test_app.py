@@ -28,6 +28,23 @@ class FixedModel:
 
 
 class AppTests(unittest.TestCase):
+    def test_achievement_funding_snapshots_stars_until_the_next_game(self):
+        Achievements(self.temp.name).unlock({'win_300','leaf_5'},'2026-12-11T02:00:00+08:00','other.sqlite')
+        current=self.api.get_state()['state']
+        self.assertEqual((current['achievement_stars'],current['session_achievement_stars'],current['balance'],current['next_starting_balance']),(3,0,'10000','10750'))
+        started=self.api.new_game()['state']
+        self.assertEqual((started['starting_balance'],started['balance'],started['debt_limit'],started['balance_floor']),('10750','10750','31500','0'))
+        enabled=self.api.enable_degenerate()['state']
+        self.assertEqual((enabled['achievement_stars'],enabled['session_achievement_stars'],enabled['debt_limit'],enabled['balance_floor']),(4,3,'31500','-31500'))
+        self.model.bonus=None
+        self.api.start_round('debt',asdict(Bets.from_numbers({1:4225},base_bet=10)))
+        ended=self.settle('debt')['state']
+        self.assertEqual(ended['balance'],'-31500')
+        self.assertEqual(ended['last_round']['payload']['result']['details']['balance_floor'],-31500)
+        self.assertTrue(next(row for row in self.api.get_achievements()['achievements'] if row['id']=='super_degenerate')['unlocked_at'])
+        following=self.api.new_game()['state']
+        self.assertEqual((following['session_achievement_stars'],following['balance'],following['debt_limit']),(7,'11750','33500'))
+
     def test_closed_temporary_cleanup_recovers_achievements_first(self):
         orphan=Session(self.temp.name,temporary=True)
         orphan.enable_degenerate();path=orphan.path

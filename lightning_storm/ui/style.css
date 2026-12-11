@@ -111,3 +111,5 @@ body:has(#play-view:not([hidden])){overflow:hidden}#play-view{--play-height:calc
 #distribution-summary .outcome-stat{position:relative;padding-top:28px}.outcome-percent{position:absolute;top:5px;right:5px;padding:2px 5px;border:1px solid #587a9c;border-radius:5px;background:#20344a;color:#b9dcff;font-size:11px;line-height:14px}
 
 #wheel-status:empty{display:none}#wheel-status.skipped-tag{display:table;margin:8px auto;padding:4px 12px;border:1px solid #e9c96e;border-radius:6px;background:#f8df8d;color:#453715;font-size:13px;font-weight:700}
+
+.funding-preview{font-size:14px;line-height:1.8;margin:24px 0 8px;color:var(--mint)}.funding-rule{font-size:12px;line-height:1.6;color:var(--muted);margin:0}

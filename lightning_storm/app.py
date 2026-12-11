@@ -84,6 +84,7 @@ class GameAPI:
         self._achievement_rounds = []
 
     def _state(self):
+        stars=self._achievements.total_stars
         pending = None
         if self._pending:
             p = self._pending
@@ -102,9 +103,16 @@ class GameAPI:
                           'language':self._language,
                           'degenerate_mode': bool(self._session and self._session.balance_floor < 0),
                           'achievement_count':self._achievements.count,
+                          'achievement_stars':stars,
+                          'session_achievement_stars':self._session.achievement_stars if self._session else stars,
+                          'starting_balance':str(self._session.starting_balance if self._session else 10000+250*stars),
+                          'debt_limit':str(self._session.debt_limit if self._session else 30000+500*stars),
+                          'balance_floor':str(self._session.balance_floor if self._session else 0),
+                          'next_starting_balance':str(10000+250*stars),
+                          'next_debt_limit':str(30000+500*stars),
                           'achievement_total':len(self._achievements.catalog),
                           'achievement_events':self._achievement_events,
-                          'balance': str(self._session.balance-(pending['total_bet'] if pending else 0)) if self._session else '10000',
+                          'balance': str(self._session.balance-(pending['total_bet'] if pending else 0)) if self._session else str(10000+250*stars),
                           'completed_rounds':self._last['sequence'] if self._last else 0,
                           'recent_rounds':self._recent,
                           'save_name': self._session.path.name if self._session else None,
@@ -138,8 +146,11 @@ class GameAPI:
             raise ValueError('請先完成目前回合與 Bonus 過程。')
         if self._session:
             self._achievement_events.extend(self._achievements.reconcile())
+        stars=self._achievements.total_stars
+        if self._session:
             self._session.close()
-        self._session = Session(self._directory, model_version=self._model.version,temporary=True)
+        self._session = Session(self._directory, model_version=self._model.version,temporary=True,
+                                achievement_stars=stars)
         self._last, self._requests = None, {}
         self._recent = []
         self._achievement_rounds = []
@@ -220,6 +231,7 @@ class GameAPI:
         result.details['automatic_choice_on_close'] = automatic
         result.details['choice_method'] = p['choice_method']
         result.details['degenerate_mode'] = self._session.balance_floor < 0
+        result.details['balance_floor'] = self._session.balance_floor
         if not self._last:
             result.details['model_configuration'] = self._model.configuration()
         record = self._session.record_round(p['id'], p['bets'], result, skipped=p['skipped'])

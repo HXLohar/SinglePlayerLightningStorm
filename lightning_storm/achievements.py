@@ -42,7 +42,9 @@ def eligible(rule, target, history, mode):
             return False
         neighbors=order[sector//2:sector//2+2]
         return all(assignments[n-1][0] in BONUS_CAPS and assignments[n-1][1]>1 for n in neighbors)
-    if rule=='debt':return mode and record['balance_after']==-30000
+    if rule=='debt':
+        floor=details.get('balance_floor',-30000)
+        return mode and floor<0 and record['balance_after']==floor
     if rule=='bankroll':return not mode and record['balance_after']>=int(target)
     if rule=='leaf_streak':return consecutive(int(target),lambda r:not r['skipped'] and r['payload']['result']['wheel']['number'] is None)
     if rule=='same_number':
@@ -97,6 +99,10 @@ class Achievements:
     def count(self):
         known={row['id'] for row in self.catalog}
         return sum(bool(row.get('unlocked_at')) for row in self.rows if row['id'] in known)
+
+    @property
+    def total_stars(self):
+        return sum(row['stars'] for row in self.public() if row['unlocked_at'])
 
     @contextmanager
     def _lock(self):
@@ -178,6 +184,7 @@ class Achievements:
             history=[]
             for record in archive['rounds']:
                 history.append(record);history=history[-10:]
+                record['payload']['result']['details'].setdefault('balance_floor',archive['session']['balance_floor'])
                 mode=record['payload']['result']['details'].get('degenerate_mode',bool(activation and datetime.fromisoformat(record['settled_at'])>=datetime.fromisoformat(activation)))
                 new.extend(self.record(history,mode,name))
         return new

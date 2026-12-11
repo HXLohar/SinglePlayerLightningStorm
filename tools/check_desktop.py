@@ -214,7 +214,7 @@ CHECKS = r"""
   const filter=document.getElementById('kind-filter');filter.value='skipped';filter.dispatchEvent(new Event('change'));
   await until(()=>!busy&&historyData.filtered_rounds===5);
   assert(document.querySelectorAll('#history-rows tr').length===5,'skip filter correct');
-  await click('new-game',()=>state.balance==='10000'&&!state.last_round);
+  await click('new-game',()=>state.balance===state.starting_balance&&!state.last_round);
   assert(document.getElementById('history-view').hidden,'new game returns to play');
   assert(document.getElementById('save-picker').value===state.save_name&&!historyData,'new game selects its current save for subsequent statistics');
   assert(document.getElementById('history-tab').disabled&&document.querySelectorAll('#recent-rounds .recent-round').length===0,'new game clears recent outcomes and locks statistics');
@@ -222,7 +222,7 @@ CHECKS = r"""
   chipBets[0]=9007199254740993n*20n;updateWager();
   assert(document.getElementById('wager').textContent.includes('180,143,985,094,819,860'),'BigInt wager remains exact');
   await click('spin',()=>!document.getElementById('toast').hidden);
-  assert(state.balance==='10000'&&!state.last_round,'unaffordable large bet does not generate or debit');
+  assert(state.balance===state.starting_balance&&!state.last_round,'unaffordable large bet does not generate or debit');
   document.getElementById('clear-bets').click();document.getElementById('full-cover').click();document.getElementById('full-cover').click();for(let j=0;j<2;j++){document.querySelector('[data-bet="20"]').click();document.querySelector('[data-bet="21"]').click();}
   const realAnimation=animateWheel;animateWheel=async()=>{throw Error('simulated interruption');};
   try{await click('spin',()=>state.last_round?.sequence===1);}finally{animateWheel=realAnimation;}

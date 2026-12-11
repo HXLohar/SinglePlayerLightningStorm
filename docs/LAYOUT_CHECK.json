@@ -25,9 +25,9 @@
     "last Battery settles without a tenth spin",
     "R records an actual random choice",
     "eight-second countdown is visible for HotSpot",
-    "timeout records one random choice and stops countdown for HotSpot {\"elapsed\":9373.800000000745,\"method\":\"random\",\"timer\":null}",
+    "timeout records one random choice and stops countdown for HotSpot {\"elapsed\":9382.40000000596,\"method\":\"random\",\"timer\":null}",
     "eight-second countdown is visible for StormBonus",
-    "timeout records one random choice and stops countdown for StormBonus {\"elapsed\":14624.60000000149,\"method\":\"random\",\"timer\":null}",
+    "timeout records one random choice and stops countdown for StormBonus {\"elapsed\":14670,\"method\":\"random\",\"timer\":null}",
     "S skips with empty bets without changing balance",
     "logo and corner shortcut badges load",
     "timeout random Hot Spot unlocks coincidence rather than manual eagle",
@@ -170,12 +170,14 @@
     "balance button shows only amount and PTS with active mode styling",
     "new game from settings returns to play",
     "new game clears every bet and resets credit mode",
+    "new game snapshots star rewards and starts without credit",
+    "settings preview and confirmation show the funded bankroll and saved debt limit",
     "real auto-spin batch completes exactly ten paid rounds",
     "real auto-spin waits 300ms after each completed round",
     "Space on the focused auto button closes the tenth Bonus without restarting",
     "Space cannot queue another automatic batch"
   ],
   "suite": "Targeted final layout regression at 1050 x 740",
-  "checked_at_utc": "2026-12-11T05:43:39.397927+00:00",
+  "checked_at_utc": "2026-12-11T07:57:12.235661+00:00",
   "renderer": "Windows EdgeChromium / pywebview 6.2.1"
 }

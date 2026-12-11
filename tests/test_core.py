@@ -12,6 +12,47 @@ LEAF = ResolvedRound(WheelResult())
 
 
 class CoreTests(unittest.TestCase):
+    def test_star_funding_and_debt_limit_are_persisted_and_enforced(self):
+        with Session(self.temp.name,achievement_stars=3) as session:
+            self.assertEqual((session.starting_balance,session.balance,session.debt_limit),(10750,10750,31500))
+            self.assertEqual(session.balance_floor,0)
+            session.enable_degenerate()
+            session.record_round('limit',Bets.from_numbers({1:4225},base_bet=10),LEAF)
+            self.assertEqual(session.balance,-31500)
+            with self.assertRaisesRegex(ValueError,'balance'):
+                session.record_round('over',Bets.from_numbers({1:1},base_bet=10),LEAF)
+            saved=read_session(session.path)['session']
+            self.assertEqual((saved['achievement_stars'],saved['starting_balance'],saved['debt_limit'],saved['balance_floor']),(3,10750,31500,-31500))
+        for stars in (-1,True,1.5):
+            with self.assertRaises(ValueError):Session(self.temp.name,achievement_stars=stars)
+
+    def test_peak_retention_is_twice_the_actual_opening_bankroll(self):
+        with Session(self.temp.name,achievement_stars=40,temporary=True) as short:
+            path=short.path
+            self.assertEqual(short.balance,20000)
+            self.assertTrue(short.temporary)
+            short.record_round('loss',Bets.from_numbers({1:1},base_bet=10),LEAF)
+            self.assertTrue(short.temporary)
+        self.assertFalse(path.exists())
+        with Session(self.temp.name,achievement_stars=40,temporary=True) as kept:
+            path=kept.path
+            kept.record_round('double',Bets.from_numbers({1:1},base_bet=10),ResolvedRound(WheelResult(1,'Fireball'),2001))
+            self.assertEqual(kept.balance,40000)
+            self.assertFalse(kept.temporary)
+            kept.record_round('below',Bets.from_numbers({1:1},base_bet=10),LEAF)
+            self.assertFalse(kept.temporary)
+        self.assertTrue(path.exists())
+
+    def test_legacy_saves_without_star_funding_fields_remain_readable(self):
+        with Session(self.temp.name) as legacy:
+            legacy.enable_degenerate()
+            legacy._db.execute('ALTER TABLE session DROP COLUMN achievement_stars')
+            legacy._db.execute('ALTER TABLE session DROP COLUMN debt_limit')
+            legacy._db.commit()
+            path=legacy.path
+        saved=read_session(path)['session']
+        self.assertEqual((saved['starting_balance'],saved['achievement_stars'],saved['debt_limit'],saved['balance_floor']),(10000,0,30000,-30000))
+
     def test_temporary_saves_discard_unqualified_and_keep_ten_rounds(self):
         with Session(self.temp.name,temporary=True) as short:
             short_path=short.path
