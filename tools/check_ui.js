@@ -41,10 +41,10 @@ for(const y of [35,40,100,190,195]){
 }
 const tied=axisContext.place(['actual','best','mean','worst'].map(key=>({key,y:100,value:'7000.00'})));
 assert.equal(tied[0].center,100);assert.deepEqual([...tied].sort((a,b)=>a.center-b.center).map(p=>p.key),['best','mean','actual','worst']);checks+=2;
-for(const a of [35,100,195])for(const b of [35,100,195])for(const c of [35,100,195])for(const d of [35,100,195]){
+for(const a of [35,175,315])for(const b of [35,175,315])for(const c of [35,175,315])for(const d of [35,175,315]){
   const labels=axisContext.place(['actual','best','mean','worst'].map((key,i)=>({key,y:[a,b,c,d][i]})));
   assert.equal(labels[0].center,a);assert.ok(labels.every((p,i)=>labels.slice(i+1).every(q=>Math.abs(p.center-q.center)>=36)));
-  const order=[...labels].sort((p,q)=>p.center-q.center),priority={best:0,mean:1,actual:2,worst:3};assert.ok(order.every((p,i)=>!i||order[i-1].y<p.y||(order[i-1].y===p.y&&priority[order[i-1].key]<priority[p.key])));assert.ok(labels.every(p=>p.center-17>=-100&&p.center+17<=330));checks++;
+  const order=[...labels].sort((p,q)=>p.center-q.center),priority={best:0,mean:1,actual:2,worst:3};assert.ok(order.every((p,i)=>!i||order[i-1].y<p.y||(order[i-1].y===p.y&&priority[order[i-1].key]<priority[p.key])));assert.ok(labels.every(p=>p.center-17>=-93&&p.center+17<=443));checks++;
 }
 const presentationSource=fs.readFileSync(path.join(root,'presentations.js'),'utf8');
 const stripContext=vm.createContext({});vm.runInContext(presentationSource.split('\n').find(line=>line.startsWith('function monsterStrip('))+'\nthis.strip=monsterStrip;',stripContext);
@@ -64,4 +64,28 @@ for(const count of [0,1,3]){assert.equal((marker(count).match(/fire-double-marke
 
 const ordered=axisContext.place([{key:'actual',y:140,amount:-1451500n},{key:'mean',y:130,amount:-1260389n},{key:'best',y:35,amount:588500n},{key:'worst',y:160,amount:-1866500n}]);assert.ok(ordered.find(p=>p.key==='mean').center<ordered[0].center);assert.equal(ordered[0].center,140);checks++;
 const precise=axisContext.place([{key:'actual',y:100,amount:10000n},{key:'best',y:100,amount:9999n}]);assert.ok(precise[0].center<precise[1].center);checks++;
-console.log(`${checks} localization, keyboard, reels and chart checks passed.`);
+
+
+let clock=0,frameId=0,randomPicks=0;const frames=new Map(),bar={value:8},timerText={};
+const timerState={pending:{id:'hot-timeout',phase:'choice'}};
+const timerContext=vm.createContext({state:timerState,busy:false,performance:{now:()=>clock},requestAnimationFrame:fn=>{frames.set(++frameId,fn);return frameId;},cancelAnimationFrame:id=>frames.delete(id),t:(key,values)=>String(values.seconds),$:()=>({querySelector:selector=>selector==='[data-random-choice]'?{click:()=>{randomPicks++;timerState.pending.phase='bonus';}}:selector.endsWith('progress')?bar:timerText})});
+vm.runInContext('let choiceCountdown=null;'+appSource.slice(appSource.indexOf('function stopChoiceCountdown('),appSource.indexOf('function renderChoice('))+';this.start=startChoiceCountdown;this.stop=stopChoiceCountdown;this.timer=()=>choiceCountdown;',timerContext);
+const tickTimer=now=>{clock=now;const id=timerContext.timer().frame,fn=frames.get(id);frames.delete(id);fn(now);};
+timerContext.start(timerState.pending);tickTimer(0);assert.equal(bar.value,8);tickTimer(7999);assert.equal(randomPicks,0);timerContext.start(timerState.pending);assert.equal(timerContext.timer().deadline,8000);tickTimer(8000);assert.equal(randomPicks,1);checks+=4;
+timerContext.stop();clock=10000;timerState.pending={id:'storm-timeout',phase:'choice'};timerContext.start(timerState.pending);timerContext.busy=true;tickTimer(18000);assert.equal(randomPicks,1);timerContext.busy=false;tickTimer(18001);assert.equal(randomPicks,2);checks+=2;
+timerContext.stop();clock=20000;timerState.pending={id:'manual',phase:'choice'};timerContext.start(timerState.pending);timerState.pending.phase='bonus';tickTimer(20001);assert.equal(timerContext.timer(),null);assert.equal(frames.size,0);assert.equal(randomPicks,2);checks+=3;
+
+
+async function checkAutoSpins(){
+  let spins=0,gaps=[],stoppedFunds=0;
+  const model={active:true,pending:null,save_name:'auto-test',balance:'10000',completed_rounds:0,degenerate_mode:false};
+  const autoContext=vm.createContext({autoLeft:0,autoRun:0,busy:false,state:model,chipBets:[10n],$:()=>({hidden:false}),lockControls(){},wagerCost:()=>20n,t:key=>key,toast:key=>{if(key==='autoStoppedFunds')stoppedFunds++;},delay:async ms=>gaps.push(ms),spinRound:async(skipped,automatic)=>{assert.equal(skipped,false);assert.equal(automatic,true);spins++;model.completed_rounds++;model.balance=String(BigInt(model.balance)-20n);}});
+  vm.runInContext(appSource.slice(appSource.indexOf('async function toggleAutoSpin('),appSource.indexOf('function renderState('))+';this.toggle=toggleAutoSpin;',autoContext);
+  await autoContext.toggle();assert.equal(spins,10);assert.deepEqual(gaps,Array(9).fill(300));assert.equal(autoContext.autoLeft,0);checks+=3;
+  spins=0;gaps=[];model.balance='39';await autoContext.toggle();assert.equal(spins,1);assert.equal(stoppedFunds,1);assert.equal(autoContext.autoLeft,0);checks+=3;
+  spins=0;model.balance='10000';autoContext.delay=async ms=>{if(ms===300)await autoContext.toggle();};await autoContext.toggle();assert.equal(spins,1);assert.equal(autoContext.autoLeft,0);checks+=2;
+  spins=0;let polls=0;autoContext.spinRound=async()=>{spins++;model.pending={phase:'choice'};};autoContext.delay=async ms=>{assert.equal(ms,50);polls++;await autoContext.toggle();};await autoContext.toggle();assert.equal(spins,1);assert.equal(polls,1);assert.ok(model.pending);assert.equal(autoContext.autoLeft,0);checks+=4;
+  const recovery=vm.createContext({busy:false,autoLeft:3,autoRun:4,lockControls(){},console:{warn(){}},toast(){},t:key=>key,api:async()=>({state:{pending:{phase:'choice'}}}),renderState(){}});vm.runInContext(appSource.slice(appSource.indexOf('async function action('),appSource.indexOf('function renderBetLabels('))+';this.run=action;',recovery);await recovery.run(async()=>{throw Error('offline');});assert.equal(recovery.autoLeft,0);assert.equal(recovery.autoRun,5);assert.equal(recovery.busy,false);checks+=3;
+  model.pending=null;spins=0;polls=0;autoContext.spinRound=async()=>{spins++;model.pending={phase:'choice'};};autoContext.delay=async ms=>{if(ms===50){polls++;model.pending=null;model.completed_rounds++;}else if(ms===300)await autoContext.toggle();};await autoContext.toggle();assert.equal(spins,1);assert.equal(polls,1);assert.equal(model.pending,null);checks+=3;
+}
+checkAutoSpins().then(()=>console.log(`${checks} localization, keyboard, reels, countdown, auto-spin and chart checks passed.`)).catch(error=>{console.error(error);process.exitCode=1;});

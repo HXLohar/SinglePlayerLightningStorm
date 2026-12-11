@@ -3,6 +3,11 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  autoSpin:['自动旋转 ×10','自動旋轉 ×10','Auto-spin ×10','Giro automático ×10'],
+  stopAuto:['停止自动旋转 · 剩余 {count}','停止自動旋轉 · 剩餘 {count}','Stop auto-spin · {count} left','Detener · Quedan {count}'],
+  autoStoppedFunds:['余额不足，自动旋转已停止。','餘額不足，自動旋轉已停止。','Auto-spin stopped: insufficient balance.','Giro automático detenido: saldo insuficiente.'],
+  choiceCountdown:['机选倒计时','機選倒計時','Auto-pick countdown','Cuenta atrás para elegir al azar'],
+  autoPickIn:['{seconds} 秒后机选','{seconds} 秒後機選','Auto-pick in {seconds}s','Elección al azar en {seconds}s'],
   temporarySave:['暂存','暫存','Temporary','Temporal'],
   retainedSave:['已保留','已保留','Retained','Conservada'],
   settings:['设定','設定','Settings','Ajustes'],
@@ -183,7 +188,7 @@ const messages={
   BatteryCharger:['电池充能','電池充能','Battery Charge','Carga de batería'],
   MonsterMash:['怪物派对','怪物派對','Monster Mash','Fiesta de monstruos'],
   Fireball:['火球','火球','Fireball','Bola de fuego'],
-  HotSpot:['热点','熱點','Hot Spot','Zona caliente'],
+  HotSpot:['热区','熱區','Hot Spot','Zona caliente'],
   StormBonus:['闪电风暴','閃電風暴','Lightning Storm','Tormenta de rayos'],
   Leaf:['BadBeat','BadBeat','BadBeat','BadBeat']
 };
