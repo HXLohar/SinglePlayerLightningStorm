@@ -3,6 +3,9 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  temporarySave:['暂存','暫存','Temporary','Temporal'],
+  retainedSave:['已保留','已保留','Retained','Conservada'],
+  settings:['设定','設定','Settings','Ajustes'],
   doubleBets:['翻倍所有已下注金额','翻倍所有已下注金額','Double all current bets','Duplicar todas las apuestas'],
   achievements:['成就','成就','Achievements','Logros'],
   achievementsHelp:['跨存档共享；除预言家外，跳过回合不能解锁。连续条件在单一存档内计算。','跨存檔共享；除預言家外，跳過回合不能解鎖。連續條件在單一存檔內計算。','Shared across saves. Skips cannot unlock achievements except Prophet. Streaks reset with each save.','Compartidos entre partidas. Los saltos no desbloquean logros salvo Profeta. Las rachas se reinician en cada partida.'],

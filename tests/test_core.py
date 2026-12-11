@@ -12,6 +12,29 @@ LEAF = ResolvedRound(WheelResult())
 
 
 class CoreTests(unittest.TestCase):
+    def test_temporary_saves_discard_unqualified_and_keep_ten_rounds(self):
+        with Session(self.temp.name,temporary=True) as short:
+            short_path=short.path
+            for i in range(9):short.record_round(str(i),Bets.from_numbers({1:1}),LEAF)
+            self.assertTrue(short.temporary)
+        self.assertFalse(short_path.exists())
+        with Session(self.temp.name,temporary=True) as enough:
+            kept_path=enough.path
+            for i in range(10):enough.record_round(str(i),Bets.from_numbers({1:1}),LEAF,skipped=i!=5)
+            self.assertFalse(enough.temporary)
+        self.assertTrue(kept_path.exists())
+
+    def test_temporary_save_retains_the_peak_even_after_later_losses(self):
+        with Session(self.temp.name,temporary=True) as session:
+            path=session.path
+            session.record_round('peak',Bets.from_numbers({1:1}),ResolvedRound(WheelResult(1,'Fireball'),501))
+            self.assertEqual(session.balance,20000)
+            self.assertFalse(session.temporary)
+            session.record_round('loss',Bets.from_numbers({1:1}),LEAF)
+            self.assertEqual(session.balance,19980)
+            self.assertFalse(session.temporary)
+        self.assertTrue(path.exists())
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.session = Session(self.temp.name)

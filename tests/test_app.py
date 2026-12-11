@@ -7,7 +7,7 @@ from unittest.mock import patch
 from lightning_storm.app import GameAPI, transport, WINDOW_TITLES
 from lightning_storm.bonuses import hot_spot, lightning_storm, fireball
 from lightning_storm.achievements import Achievements
-from lightning_storm.core import Bets, WheelResult, read_session
+from lightning_storm.core import Bets, WheelResult, Session, read_session
 
 
 class FixedModel:
@@ -28,6 +28,30 @@ class FixedModel:
 
 
 class AppTests(unittest.TestCase):
+    def test_closed_temporary_cleanup_recovers_achievements_first(self):
+        orphan=Session(self.temp.name,temporary=True)
+        orphan.enable_degenerate();path=orphan.path
+        orphan.close(discard_temporary=False)
+        self.assertTrue(path.exists())
+        recovered=GameAPI(self.temp.name,model=FixedModel())
+        self.assertFalse(path.exists())
+        self.assertTrue(next(r for r in recovered.get_achievements()['achievements'] if r['id']=='degenerate')['unlocked_at'])
+        recovered._close()
+
+    def test_unqualified_new_game_and_close_discard_only_current_temporaries(self):
+        first=self.api._session.path
+        self.assertTrue(self.api.get_state()['state']['save_temporary'])
+        self.api.enable_degenerate()
+        self.api.new_game()
+        self.assertFalse(first.exists())
+        self.assertTrue(next(r for r in self.api.get_achievements()['achievements'] if r['id']=='degenerate')['unlocked_at'])
+        second=self.api._session.path
+        other=GameAPI(self.temp.name,model=FixedModel())
+        self.assertTrue(second.exists())  # Another instance must not delete a live temporary.
+        other._close()
+        self.api._close()
+        self.assertFalse(second.exists())
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.model = FixedModel(hot_spot([3]*108,[r*9+c for r in range(3) for c in range(3)]))
@@ -211,14 +235,16 @@ class AppTests(unittest.TestCase):
         reopened._close()
 
     def test_selected_choice_survives_close_during_presentation(self):
+        for i in range(9):
+            self.api.start_round('seed-'+str(i),asdict(Bets.from_numbers({2:1})));self.settle('seed-'+str(i))
         self.api.start_round('chosen',self.bets)
         self.api.reveal_wheel('chosen')
         self.api.choose('chosen',10)
         path=self.api._session.path
         self.api._close()
         rounds=read_session(path)['rounds']
-        self.assertEqual(len(rounds),1)
-        self.assertEqual(rounds[0]['payload']['result']['details']['choice'],10)
+        self.assertEqual(len(rounds),10)
+        self.assertEqual(rounds[-1]['payload']['result']['details']['choice'],10)
 
     def test_concurrent_completion_only_commits_once(self):
         self.api.start_round('same',self.bets)
@@ -250,12 +276,14 @@ class AppTests(unittest.TestCase):
     def test_validation_happens_before_draw_and_close_autosettles(self):
         self.assertFalse(self.api.start_round('broke',asdict(Bets.full(1000)))['ok'])
         self.assertEqual(self.model.draws,0)
+        for i in range(9):
+            self.api.start_round('seed-'+str(i),asdict(Bets.from_numbers({2:1})));self.settle('seed-'+str(i))
         self.api.start_round('one',self.bets)
         path=self.api._session.path
         self.api._close()
         archive=read_session(path)
-        self.assertEqual(len(archive['rounds']),1)
-        self.assertTrue(archive['rounds'][0]['payload']['result']['details']['automatic_choice_on_close'])
+        self.assertEqual(len(archive['rounds']),10)
+        self.assertTrue(archive['rounds'][-1]['payload']['result']['details']['automatic_choice_on_close'])
 
     def test_storm_choices_and_string_units(self):
         self.model.bonus=lightning_storm([100,15,25,5,10,20,30,50],[3,2,5],[([0],0),([1],1),([1,2],2)])

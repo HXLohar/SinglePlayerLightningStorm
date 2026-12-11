@@ -75,6 +75,12 @@ class GameAPI:
         self._requests = {}
         self._achievements = Achievements(self._directory)
         self._achievement_events = self._achievements.reconcile()
+        # Only closed files are safe to remove: another app may own an active temporary.
+        for path in self._directory.glob('*.sqlite'):
+            try:
+                info=read_session(path)['session']
+                if info['temporary'] and info['status']=='closed':path.unlink()
+            except (ValueError,OSError,sqlite3.DatabaseError,KeyError,TypeError):pass
         self._achievement_rounds = []
 
     def _state(self):
@@ -102,6 +108,7 @@ class GameAPI:
                           'completed_rounds':self._last['sequence'] if self._last else 0,
                           'recent_rounds':self._recent,
                           'save_name': self._session.path.name if self._session else None,
+                          'save_temporary':bool(self._session and self._session.temporary),
                           'can_skip': bool(self._session and not pending and self._session.can_skip()),
                           'base_bets': CHIP_VALUES, 'last_round': self._last,
                           'wheel_features': self._features,
@@ -130,8 +137,9 @@ class GameAPI:
         if self._pending:
             raise ValueError('請先完成目前回合與 Bonus 過程。')
         if self._session:
+            self._achievement_events.extend(self._achievements.reconcile())
             self._session.close()
-        self._session = Session(self._directory, model_version=self._model.version)
+        self._session = Session(self._directory, model_version=self._model.version,temporary=True)
         self._last, self._requests = None, {}
         self._recent = []
         self._achievement_rounds = []
@@ -275,6 +283,7 @@ class GameAPI:
         for path in sorted(self._directory.glob('*.sqlite'),reverse=True):
             try:
                 archive = read_session(self._archive_path(path.name))
+                if archive['session']['temporary'] and (not self._session or path!=self._session.path):continue
                 saves.append({'name':path.name, 'created_at':archive['session']['created_at'],
                               'balance':str(archive['session']['balance']), 'rounds':len(archive['rounds']),
                               'current':bool(self._session and path == self._session.path)})
@@ -306,13 +315,20 @@ class GameAPI:
 
     def _close(self):
         with self._lock:
-            if self._pending:
-                p=self._pending
-                choice=p['choice'] if p['choice'] is not None else p['fallback_choice']
-                self._finish(choice, automatic=True)
-            if self._session:
-                self._session.close()
-                self._session = None
+            preserve=False
+            try:
+                if self._pending:
+                    p=self._pending
+                    choice=p['choice'] if p['choice'] is not None else p['fallback_choice']
+                    self._finish(choice, automatic=True)
+                self._achievement_events.extend(self._achievements.reconcile())
+            except (OSError,ValueError,sqlite3.DatabaseError):
+                preserve=True
+            finally:
+                if self._session:
+                    self._session.close(discard_temporary=not preserve)
+                    self._session = None
+                self._pending = None
 
 
 def run(directory='saves', *, seed=None):

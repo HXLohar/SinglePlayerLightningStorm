@@ -113,7 +113,8 @@ CREATE TABLE session (
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, closed_at TEXT,
     starting_balance TEXT NOT NULL, balance TEXT NOT NULL,
     model_version TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('active','closed')),
-    balance_floor TEXT NOT NULL DEFAULT '0', degenerate_activated_at TEXT
+    balance_floor TEXT NOT NULL DEFAULT '0', degenerate_activated_at TEXT,
+    temporary INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE rounds (
     sequence INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE,
@@ -146,7 +147,7 @@ class Session:
     arrive on different threads. Final amounts, including losing bets, commit together.
     """
 
-    def __init__(self, directory='saves', *, model_version='rules-only-pending-review'):
+    def __init__(self, directory='saves', *, model_version='rules-only-pending-review', temporary=False):
         if not isinstance(model_version, str) or not model_version.strip():
             raise ValueError('A model version is required')
         directory = Path(directory)
@@ -164,6 +165,13 @@ class Session:
             self._db.executescript(SCHEMA)
             self._db.execute('INSERT INTO session (id,created_at,closed_at,starting_balance,balance,model_version,status) VALUES (?, ?, NULL, 10000, 10000, ?, ?)',
                              (session_id, now.isoformat(), model_version, 'active'))
+            self._db.execute('UPDATE session SET temporary=?',(int(temporary),))
+
+    @property
+    def temporary(self):
+        with self._lock:
+            self._require_open()
+            return bool(self._db.execute('SELECT temporary FROM session').fetchone()[0])
 
     @property
     def balance_floor(self):
@@ -233,15 +241,20 @@ class Session:
                 self._db.execute('INSERT INTO rounds (request_id,settled_at,skipped,total_bet,effective_stake,payout,balance_before,balance_after,payload) VALUES (?,?,?,?,?,?,?,?,?)',
                                  (request_id, datetime.now().astimezone().isoformat(), int(skipped), str(cost), str(effective), str(payout), str(before), str(after), payload))
                 self._db.execute('UPDATE session SET balance=?', (str(after),))
+                self._db.execute('UPDATE session SET temporary=0 WHERE ? OR (SELECT COUNT(*) FROM rounds)>=10',(after>=20000,))
             return record_dict(self._db.execute('SELECT * FROM rounds WHERE request_id=?', (request_id,)).fetchone())
 
-    def close(self):
+    def close(self, *, discard_temporary=True):
         with self._lock:
             if not self._closed:
+                discard=discard_temporary and self.temporary
                 with self._db:
                     self._db.execute("UPDATE session SET status='closed',closed_at=?", (datetime.now().astimezone().isoformat(),))
                 self._db.close()
                 self._closed = True
+                if discard:
+                    try:self.path.unlink()
+                    except OSError:pass  # A concurrent reader may hold it; closed temporaries are cleaned on next startup.
 
     def __enter__(self):
         return self
@@ -259,6 +272,7 @@ def read_session(path):
             raise ValueError('Unsupported save version')
         session = dict(db.execute('SELECT * FROM session').fetchone())
         session['balance_floor'] = int(session.get('balance_floor', 0))
+        session['temporary'] = bool(session.get('temporary',False))
         for name in ('starting_balance', 'balance'):
             session[name] = int(session[name])
         records = [record_dict(row) for row in db.execute('SELECT * FROM rounds ORDER BY sequence')]
