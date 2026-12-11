@@ -55,16 +55,15 @@ class RTPTests(unittest.TestCase):
         for weights in self.model.boost_value_weights.values():
             self.assertAlmostEqual(sum(weights),1)
 
-    def test_number_and_feature_mapping_change_after_bets_lock(self):
+    def test_ordered_numbers_and_nonadjacent_features_change_after_bets_lock(self):
         model=ApproximateModel(seed=71)
         layouts=set()
-        orders=set()
         for _ in range(30):
             _,_,assignments=model.draw()
-            orders.add(model.number_order)
+            self.assertEqual(model.number_order,tuple(range(1,21)))
+            self.assertTrue(all(model.symbols[i]!=model.symbols[i-1] for i in range(20)))
             layouts.add(model.symbols)
             self.assertEqual(tuple(assignments[n-1][0] for n in model.number_order),model.symbols)
-        self.assertGreater(len(orders),25)
         self.assertGreater(len(layouts),25)
 
     def test_all_bonuses_keep_user_caps_and_exact_no_boost_means(self):

@@ -8,6 +8,7 @@
     "central Logo, text achievement tab and footer removal",
     "new save is marked temporary",
     "startup has an active save and empty bets",
+    "sequential numbers and nonadjacent Bonus ring",
     "four chips and dice load",
     "chip image is centered inside its button",
     "x2 doubles numbered and both Chaser stakes with exact fees",
@@ -27,6 +28,7 @@
     "return bins exclude skipped rounds",
     "ten completed rounds retain the save",
     "ten recent cards",
+    "history number badges are bottom-left and omitted for BadBeat",
     "Leaf skip status is above the image with no multiplier",
     "Leaf skip status remains bold green",
     "history mean has no label line",
@@ -124,6 +126,7 @@
     "correct pointer position at 885",
     "non-overlapping labels preserve actual anchor at 885",
     "all connectors render behind label boxes",
+    "higher mean balance stays above actual in negative-balance regression",
     "alternate curves begin one point before their own first divergence",
     "header remains frozen",
     "achievement tab replaces the page without a dialog",
@@ -145,6 +148,6 @@
     "new game clears every bet and resets credit mode"
   ],
   "suite": "Targeted final layout regression at 1050 x 740",
-  "checked_at_utc": "2026-12-11T04:07:07.433957+00:00",
+  "checked_at_utc": "2026-12-11T04:16:48.492127+00:00",
   "renderer": "Windows EdgeChromium / pywebview 6.2.1"
 }

@@ -43,7 +43,8 @@ const tied=axisContext.place(['actual','best','mean','worst'].map(key=>({key,y:1
 assert.equal(tied[0].center,100);assert.deepEqual([...tied].sort((a,b)=>a.center-b.center).map(p=>p.key),['best','mean','actual','worst']);checks+=2;
 for(const a of [35,100,195])for(const b of [35,100,195])for(const c of [35,100,195])for(const d of [35,100,195]){
   const labels=axisContext.place(['actual','best','mean','worst'].map((key,i)=>({key,y:[a,b,c,d][i]})));
-  assert.equal(labels[0].center,a);assert.ok(labels.every((p,i)=>labels.slice(i+1).every(q=>Math.abs(p.center-q.center)>=36)));checks++;
+  assert.equal(labels[0].center,a);assert.ok(labels.every((p,i)=>labels.slice(i+1).every(q=>Math.abs(p.center-q.center)>=36)));
+  const order=[...labels].sort((p,q)=>p.center-q.center),priority={best:0,mean:1,actual:2,worst:3};assert.ok(order.every((p,i)=>!i||order[i-1].y<p.y||(order[i-1].y===p.y&&priority[order[i-1].key]<priority[p.key])));assert.ok(labels.every(p=>p.center-17>=-100&&p.center+17<=330));checks++;
 }
 const presentationSource=fs.readFileSync(path.join(root,'presentations.js'),'utf8');
 const stripContext=vm.createContext({});vm.runInContext(presentationSource.split('\n').find(line=>line.startsWith('function monsterStrip('))+'\nthis.strip=monsterStrip;',stripContext);
@@ -59,4 +60,8 @@ assert.deepEqual(clicks,[0,1,2,0,1,2]);checks++;
 keyContext.state.pending.wheel.bonus='HotSpot';stormKeys({code:'Digit1',target:{closest:()=>null},preventDefault(){}});assert.equal(clicks.length,6);checks++;
 const marker=vm.runInNewContext(appSource.split('\n').find(line=>line.startsWith('function fireballDoubleMarkup('))+'\nfireballDoubleMarkup');
 for(const count of [0,1,3]){assert.equal((marker(count).match(/fire-double-marker/g)||[]).length,count);checks++;}
+
+
+const ordered=axisContext.place([{key:'actual',y:140,amount:-1451500n},{key:'mean',y:130,amount:-1260389n},{key:'best',y:35,amount:588500n},{key:'worst',y:160,amount:-1866500n}]);assert.ok(ordered.find(p=>p.key==='mean').center<ordered[0].center);assert.equal(ordered[0].center,140);checks++;
+const precise=axisContext.place([{key:'actual',y:100,amount:10000n},{key:'best',y:100,amount:9999n}]);assert.ok(precise[0].center<precise[1].center);checks++;
 console.log(`${checks} localization, keyboard, reels and chart checks passed.`);

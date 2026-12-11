@@ -215,9 +215,13 @@ def fireball(pockets, drops, *, boost=1):
 
 
 def symbol_layout(*, rng=None):
-    """Shuffle the fixed 6/5/4/4/1 symbols onto numbered spots; no boost model is assumed."""
+    """Uniformly shuffle fixed counts, rejecting equal neighbors around the numbered ring."""
     symbols = [bonus for bonus, count in SYMBOL_COUNTS.items() if bonus != 'Leaf' for _ in range(count)]
-    (rng or SystemRandom()).shuffle(symbols)
+    rng = rng or SystemRandom()
+    while True:
+        rng.shuffle(symbols)
+        if all(symbols[i] != symbols[i-1] for i in range(len(symbols))):
+            break
     return tuple(symbols)
 
 

@@ -1,10 +1,23 @@
 import unittest
+from random import Random
+from collections import Counter
 from lightning_storm import Bets, Session, WheelResult, read_session
 from lightning_storm.bonuses import battery_charger, fireball, hot_spot, lightning_storm, monster_mash, spin_wheel, symbol_layout
 import tempfile
 
 
 class BonusTests(unittest.TestCase):
+    def test_random_layout_has_no_matching_circular_neighbors(self):
+        rng=Random(91)
+        counts={'BatteryCharger':6,'MonsterMash':5,'Fireball':4,'HotSpot':4,'StormBonus':1}
+        layouts=set()
+        for _ in range(500):
+            layout=symbol_layout(rng=rng)
+            self.assertEqual(Counter(layout),counts)
+            self.assertTrue(all(layout[i]!=layout[i-1] for i in range(20)))
+            layouts.add(layout)
+        self.assertGreater(len(layouts),450)
+
     def test_hotspot_doubles_exactly_nine_cells_after_boost(self):
         board = [3]*108
         board[10] = 100

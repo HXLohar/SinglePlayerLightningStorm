@@ -95,7 +95,7 @@ def render(report):
               f"物理先驗用了 {fireball['trials']:,} 條軌跡。Regular 數值用訓練最終派彩分布做 EM 混合擬合（含 Double 與倍率上限），再以最小 KL 校準 EV 至 {fireball['variable_board_calibrated_ev']:.4f}×。初始 Regular 只允許 5、10、15、20、30、40、50、60、75、100、125、150、200、500；500 每個 Regular 格固定機率 0.05%，這是「極少」的本地建模設定，並非官方頻率。未保證每輪高額格數固定。",
               '每次重投沿用同一盤面與位置先驗，Double 對所有 Regular 加倍；未識別位置、價值、Double 分配是否存在官方相關性。', '',
               '## 其餘近似', '',
-              '- 依使用者最新要求，每局下注鎖定後重新排列 Bonus 實體位置與號碼；每個號碼事前均可對應各 Bonus，避免固定 Storm 號碼的高 RTP。Storm Chaser／X Chaser 以固定 2.7／7.8 費用，在所有對應號碼各代投一份，與原注合併。',
+              '- 依使用者最新要求，號碼固定按 1–20 環形排列，每局下注鎖定後等機率重抽符合相同 Bonus 不相鄰（忽略 BadBeat，含 20／1 交界）的固定數量配置；每個號碼事前均可對應各 Bonus，避免固定 Storm 號碼的高 RTP。Storm Chaser／X Chaser 以固定 2.7／7.8 費用，在所有對應號碼各代投一份，與原注合併。',
               '- Hot Spot：12 列 × 9 欄，參考盤面做循環位移；一個 100× 為主，兩個的機率暫設 20%。隨機 3×3 區域翻倍，上下與左右均相通，允許跨界。此 EV 是模板估計，缺歷史全盤驗證。',
               '- Storm：重抽訓練三道起始總和，將總和構造成八格 Regular 的子集；盤面依使用者指定固定為 400／30、50／200、15／20、100／Global、10。每道只從不啟用、×2、×3、×5 中選一種；條件分類機率依訓練頻數平滑，配置權重重擬以保留訓練 EV。這不等於已還原官方完整盤面，來源核對見 STORM_REVIEW.md。',
               '- Monster Mash：重抽三個已解碼捲軸。依使用者更新，Regular 為 1–50，金色 Special／Global 為 ×4／×5／×6，最多兩個 Special；保留歷史捲軸型別結構並用 1% 先驗補齊數值支持集；原始 Special 數值與來源已解碼派彩的語意不同，因此重新校準配置權重以保留訓練 EV，並非已識別官方原始捲軸。',
@@ -117,7 +117,7 @@ def render(report):
               '先計算每種 Bonus 在各 boost 下、含 10,000／20,000 倍率上限的期望值。Battery 用紅／綠遞迴，Monster 枚舉配置，Storm 枚舉不啟用／單一 Global，Hot Spot 用位移平均；Fireball 改用隨機 Double 位置機率質量的精確矩，消除原先 2,000 張 Double mask 的校準抽樣誤差。',
               '以類別數量狀態的動態規劃，精確計算加權無放回抽取 boost 格位的包含機率，再調整 K 權重、Storm 的 boost 倍率權重及其他 Bonus 的共同倍率傾斜，解出三個 RTP 約束。無 boost 的 Bonus 均值保持原訓練目標；沒有按玩家餘額、下注或輸贏補發派彩。',
               f"平均 boost 格數從先驗約 {sum(int(k)*w for k,w in zip(config['boost_count_distribution'],calibration['prior_boost_count_weights'])):.6f} 調為 {calibration['fitted_mean_boost_count']:.6f}；實際配置權重、各 boost 的 Bonus EV 和條件機率保存在 JSON。",
-              '所有單號在下注時尚未知道新號碼配置，事前 RTP 相同。當局 feature 已揭曉後的條件 EV 不等同於下一局可投注的 RTP；每局鎖定下注後，Bonus 位置和號碼都重新分配。Hot Spot／Storm 的解析口徑是假設事前隨機選格／選閃電，不能把事後最高值當成玩家派彩。',
+              '所有單號在下注時尚未知道新 Bonus 配置，事前 RTP 相同。當局 feature 已揭曉後的條件 EV 不等同於下一局可投注的 RTP；每局鎖定下注後，只重新分配 Bonus 位置，號碼維持環形順序。Hot Spot／Storm 的解析口徑是假設事前隨機選格／選閃電，不能把事後最高值當成玩家派彩。',
               '網站的 Bonus 平均倍率、分位數及歷史最大值不是各種下注的 RTP，Hot Spot／Storm 的 tracker 摘要亦可能是全盤／三道最大值，沒有把這些平均值直接當玩家期望。四種 Bonus 上限維持 10,000×，Storm 維持 20,000×；沒有額外金額封頂。', '']
     lines += ['', '若要提高官方接近程度，優先補完整 Fireball 多局盤面與落球、Hot Spot 全盤及每輪 20 格 boost；目前不能從 EV 相近推論分布已完全還原。', '',
               '## 重現', '', '```powershell', 'py -3.13 -m tools.build_physics --trials 5000',

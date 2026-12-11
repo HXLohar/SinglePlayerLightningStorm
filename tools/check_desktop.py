@@ -27,7 +27,7 @@ class Fixtures:
             lightning_storm([400,30,50,200,15,20,100,10],[2,3,5],[([6],1),([4],0),([1,7],2)]),
             None]
         self.count = 0
-        self.symbols = ('BatteryCharger',)*6+('MonsterMash',)*5+('Fireball',)*4+('HotSpot',)*4+('StormBonus',)
+        self.symbols = tuple({'B':'BatteryCharger','M':'MonsterMash','F':'Fireball','H':'HotSpot','S':'StormBonus'}[key] for key in 'BMBFBHBMBFBHMF MHM FHS'.replace(' ',''))
         self.number_order = tuple(range(1,21))
         self.rtp_calibration = {'analytic':{'numbers':.9513,'storm_chaser':.9512,'x_chaser':.9513,'full_cover':.9512911475409836}}
     def configuration(self):
@@ -36,7 +36,7 @@ class Fixtures:
         bonus=self.bonuses[self.count%len(self.bonuses)]
         self.count+=1
         self.symbols=self.symbols[1:]+self.symbols[:1]
-        self.number_order = tuple((i+self.count)%20+1 for i in range(20))
+        self.number_order = tuple(range(1,21))
         assignments = [None]*20
         for i,(number,name) in enumerate(zip(self.number_order,self.symbols)):
             assignments[number-1] = (name,bonus.boost if bonus and i==self.symbols.index(bonus.bonus) else 2 if i==1 else 1)
@@ -113,7 +113,7 @@ CHECKS = r"""
   assert(overlayRect.top<wheelRect.bottom&&overlayRect.bottom>wheelRect.top,'Bonus overlays the wheel region');
   assert(uiArtwork.every(img=>img.complete&&img.naturalWidth>0),'all four chips and random dice load');
   assert(Object.values(artwork).every(img=>img.complete&&img.naturalWidth>0),'all six local PNG icons load');
-  assert(JSON.stringify(state.wheel_numbers)!==initialNumbers,'number labels are reassigned after bets lock');
+  assert(JSON.stringify(state.wheel_numbers)===initialNumbers&&state.wheel_numbers.every((n,i)=>n===i+1),'number labels remain in cyclic order after bets lock');
   assert(lastAnimation.bonus_ms>=490&&lastAnimation.pause_ms>=190&&lastAnimation.boost_ms>=490&&lastAnimation.turns>=3&&lastAnimation.turns<4,'boost reshuffle lasts half a second and wheel turns three to four times');
   assert(Math.abs(lastAnimation.duration_ms/lastAnimation.turns-400)<.001,'rotation speed is 0.4 seconds per turn');
   assert(lastAnimation.sector===state.last_round.payload.result.details.wheel_sector,'animation lands on saved outcome');

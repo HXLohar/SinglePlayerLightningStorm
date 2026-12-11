@@ -122,7 +122,7 @@ class ApproximateModel:
             self.targets[name] = fmean(fmean(o[1] for o in r['bonus']['o']) if name == 'StormBonus' else r['payout'] for r in sample)
         fingerprint = canonical({'sources': manifest['sources'], 'reference': self.reference,
                                  'physics': self.physics, 'split': metrics['split_utc'], 'rtp_targets':TARGETS})
-        self.version = 'approx-v11-unique-battery-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
+        self.version = 'approx-v12-ordered-wheel-'+hashlib.sha256(fingerprint.encode()).hexdigest()[:12]
         self.split = metrics['split_utc']
         numbered = [r for r in self.training if r['outcome'] != 'Leaf']
         boosted = [r for r in numbered if r['boost']]
@@ -360,12 +360,8 @@ class ApproximateModel:
 
     def draw(self):
         self.symbols = symbol_layout(rng=self.rng)
-        labels = list(range(1,21))
-        self.rng.shuffle(labels)
-        self.number_order = tuple(labels)
-        symbols = [None]*20
-        for number,name in zip(labels,self.symbols):
-            symbols[number-1] = name
+        self.number_order = tuple(range(1,21))
+        symbols = self.symbols
         count = self._pick(self.boost_counts, self.boost_count_weights)
         available = list(range(20))
         boosted = set()
@@ -383,7 +379,7 @@ class ApproximateModel:
                 'payout_policy': 'effective stake times final multiplier; no separate return of stake, user confirmed',
                 'training_before_utc': self.split, 'symbol_counts': SYMBOL_COUNTS,
                 'bonus_caps':BONUS_CAPS,
-                'feature_layout': self.symbols, 'feature_layout_policy': 'feature positions and number labels are shuffled after bets lock each round',
+                'feature_layout': self.symbols, 'feature_layout_policy': 'numbers stay in cyclic 1..20 order; fixed-count features are uniformly shuffled after bets lock, rejecting equal neighbors including 20/1 and ignoring BadBeat',
                 'training_no_boost_ev_targets': self.targets,
                 'boost_count_distribution': dict(zip(map(str, self.boost_counts), self.boost_count_weights)),
                 'boost_count_policy': 'minimum-KL tilt of the empirical-mean maximum-entropy prior on 2..5; fitted to requested RTP, not observed K counts',

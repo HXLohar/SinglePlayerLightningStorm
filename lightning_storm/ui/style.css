@@ -94,3 +94,5 @@ body:has(#play-view:not([hidden])){overflow:hidden}#play-view{--play-height:calc
 
 /* Settings and achievements occupy the same page area as the other tabs. */
 .tab-view{padding:4px 24px 28px}.tab-view h1{font-size:26px;margin:14px 0 22px}.settings-panel{padding:24px;max-width:680px}.round-actions #skip{background:#f8e5a4;color:#453715;border-color:#ead28a}.round-actions #skip:hover:enabled{background:#fff0bc}
+
+.arena-top .recent-entry>.recent-round{position:relative;padding-bottom:22px}.arena-top .recent-round>.recent-mean{min-height:14px}.recent-number{position:absolute;left:4px;bottom:4px;padding:1px 4px;border:1px solid #8195a6;border-radius:4px;background:#101b27;color:#e8eef3;font-size:10px;line-height:12px}
