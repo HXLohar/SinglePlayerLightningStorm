@@ -50,7 +50,7 @@ CHECKS = r"""
  window.addEventListener('unhandledrejection',e=>errors.push(String(e.reason)));
  const assert=(v,name)=>{if(!v)throw Error(name);checks.push(name);};
  const until=async predicate=>{for(let i=0;i<450;i++){if(predicate())return;await new Promise(r=>setTimeout(r,40));}throw Error('UI timeout');};
- const changeLanguage=async locale=>{document.getElementById('language-picker').click();if(!document.getElementById('language-dialog').open)throw Error('language dialog did not open');document.querySelector('[data-language="'+locale+'"]').click();await until(()=>!busy&&language===locale&&!document.getElementById('language-dialog').open);};
+ const changeLanguage=async locale=>{document.getElementById('language-picker').click();if(document.getElementById('settings-view').hidden)throw Error('settings page did not open');document.querySelector('[data-language="'+locale+'"]').click();await until(()=>!busy&&language===locale);showPlay();};
  const checkBonusFit=()=>{const stage=document.getElementById('stage'),box=stage.getBoundingClientRect(),body=stage.querySelector('.bonus-body');assert(box.top>=10&&box.bottom<=innerHeight-10&&box.left>=10&&box.right<=innerWidth-10,'Bonus fully fits the viewport: '+stage.dataset.bonus);assert(body.scrollHeight<=body.clientHeight+1&&body.scrollWidth<=body.clientWidth+1,'Bonus body has no internal scrolling: '+stage.dataset.bonus);};
  const click=async(id,predicate)=>{document.getElementById(id).click();await until(()=>!busy&&predicate());};
  try{
@@ -60,7 +60,7 @@ CHECKS = r"""
   assert(document.getElementById('history-tab').disabled,'statistics unavailable before the first completed round');
   for(const locale of ['zh-Hant','es','zh-Hans','en']){await changeLanguage(locale);assert(document.getElementById('spin').textContent.includes(t('spin')),'static UI translated: '+locale);}
   assert(document.querySelectorAll('#language-options [data-language]').length===4,'four selectable languages');
-  const translatedBody=document.body.cloneNode(true);translatedBody.querySelectorAll('#language-dialog,pre,script').forEach(node=>node.remove());
+  const translatedBody=document.body.cloneNode(true);translatedBody.querySelectorAll('#settings-view,pre,script').forEach(node=>node.remove());
   assert(!/[\u3400-\u9fff]/.test(translatedBody.textContent),'English UI has no untranslated Chinese text');
   assert(document.querySelector('#language-picker img').naturalWidth>0,'generated globe icon loads from local assets');
   assert(document.getElementById('recent-panel').parentElement.classList.contains('arena-top'),'recent rounds occupy the Storm Lab heading area');

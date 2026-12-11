@@ -52,7 +52,7 @@ vm.runInContext(appSource.split('\n').find(line=>line.startsWith('function timel
 assert.equal(axisContext.start(points([10,20,30,40]),points([10,20,35,45])),1);checks++;
 assert.equal(axisContext.start(points([10,20,30]),points([10,20,30])),-1);checks++;
 assert.equal(axisContext.start(points([10,20,30]),points([10,22,30])),0);checks++;
-const clicks=[],keyContext=vm.createContext({busy:false,state:{pending:{phase:'choice',wheel:{bonus:'StormBonus'}}},$:()=>({hidden:true}),document:{querySelector:selector=>selector==='dialog[open]'?null:{disabled:false,click:()=>clicks.push(Number(selector.match(/data-choice="(\d)"/)[1]))}}});
+const clicks=[],keyContext=vm.createContext({busy:false,state:{pending:{phase:'choice',wheel:{bonus:'StormBonus'}}},$:()=>({hidden:false}),document:{querySelector:selector=>selector==='dialog[open]'?null:{disabled:false,click:()=>clicks.push(Number(selector.match(/data-choice="(\d)"/)[1]))}}});
 const stormKeys=vm.runInContext('('+keySource.slice("document.addEventListener('keydown',".length,-2)+')',keyContext);
 for(const code of ['Digit1','Digit2','Digit3','Numpad1','Numpad2','Numpad3']){stormKeys({code,target:{closest:()=>null},preventDefault(){}});checks++;}
 assert.deepEqual(clicks,[0,1,2,0,1,2]);checks++;
