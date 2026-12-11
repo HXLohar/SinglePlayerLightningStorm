@@ -3,6 +3,7 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  skippedRound:['跳过回合','跳過回合','Round skipped','Ronda saltada'],
   halveBets:['减半所有已下注金额，最低10','減半所有已下注金額，最低10','Halve all current bets, minimum 10','Reducir las apuestas a la mitad, mínimo 10'],
   occurrenceRate:['出现率（含跳过回合）','出現率（含跳過回合）','Occurrence rate (including skipped rounds)','Frecuencia (incluye rondas saltadas)'],
   autoSpin:['自动旋转 ×10','自動旋轉 ×10','Auto-spin ×10','Giro automático ×10'],
@@ -84,7 +85,7 @@ const messages={
   chartHint:['移动指针查看每回合余额','移動游標查看每回合餘額','Move the pointer to inspect balances','Mueve el cursor para ver los saldos'],
   actual:['实际余额','實際餘額','Actual balance','Saldo real'],
   best:['最佳','最佳','Best','Mejor'],
-  mean:['均值','均值','Mean','Media'],
+  mean:['均值','均值','Avg','Prom.'],
   worst:['最差','最差','Worst','Peor'],
   timelineNote:['假想线沿用实际下注与跳过，仅替换 Hot Spot／Storm 派彩；余额不足仍继续。负值完整显示，白线标示零余额。','假想線沿用實際下注與跳過，僅替換 Hot Spot／Storm 派彩；餘額不足仍繼續。負值完整顯示，白線標示零餘額。','Hypothetical lines keep actual wagers and skips, replacing only Hot Spot / Storm payouts. Negative balances remain visible; a white line marks zero.','Las líneas hipotéticas mantienen apuestas y saltos reales y solo sustituyen pagos de Hot Spot / Storm. Los saldos negativos se muestran completos; una línea blanca marca el cero.'],
   missingOptions:['{count} 个旧回合缺少选项，沿用实际派彩。','{count} 個舊回合缺少選項，沿用實際派彩。','{count} legacy rounds lack options; actual payouts are retained.','Faltan opciones en {count} rondas antiguas; se mantienen los pagos reales.'],

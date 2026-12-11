@@ -169,3 +169,6 @@ Boost 的真實每輪個數與分配尚待全輪資料，近似模型在 2–5 �
 新成就「決策錯誤／Bad decision」暫定 3 星：跳過最終倍率 >=1,000× 的回合，熱區／Storm 只依已保存的 observation_choice 對應結果判定，不用盤面最高值；沒有保存選擇時不推定。成就總數 35，四語說明已更新跳過規則的例外。
 
 Git 將 /saves/ 設為忽略並移除所有已跟蹤存檔、成就進度與偏好檔；git rm --cached 保留本地檔案。一般刪除只移除最新版本中的目錄，不改寫舊提交歷史。
+
+
+2026-12-11 文案與快取清理：技術不佳／技術糟糕／天譴之人的英文名稱改為 Skill issue／Serious skill issue／Doomed to downfall，西語依英文改為 Problema de habilidad／Grave problema de habilidad／Condenado a la ruina。成就 ID、星級及進度不變。餘額圖英文均值標籤為 Avg，西語為 Prom.。轉盤底部結算後不再重複命中名稱；跳過回合以黃色標籤顯示「跳過回合」，新遊戲及下一回合會清除標籤。既有 42 個 .pyc 檔只從 Git 索引移除，本地保留，忽略規則涵蓋 __pycache__ 與 Python 字節碼。
