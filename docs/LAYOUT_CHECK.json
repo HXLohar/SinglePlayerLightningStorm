@@ -37,6 +37,7 @@
     "history uses ten fixed slots with 10 cards",
     "automatic final Battery preserves the last wheel position",
     "batteries have no indices and occupy two wider rows",
+    "Battery Double text is 1.5 times the regular text",
     "Monster reel kind hints removed",
     "settled Monster buffers match the animated reel strip",
     "first real Double adds one marker during Fireball",
@@ -130,7 +131,12 @@
     "alternate curves begin one point before their own first divergence",
     "header remains frozen",
     "achievement tab replaces the page without a dialog",
-    "achievement page shows all 31 entries with page scrolling",
+    "achievement page shows all 34 entries with page scrolling",
+    "achievement grid has 2 columns with equal-size cards at 800px",
+    "achievement grid has 3 columns with equal-size cards at 1100px",
+    "achievement grid has 4 columns with equal-size cards at 1450px",
+    "achievement grid has 5 columns with equal-size cards at 1850px",
+    "achievement grid has 5 columns with equal-size cards at 2600px",
     "play shortcuts are ignored on achievements",
     "header remains accessible on achievement page",
     "settings replaces achievements",
@@ -148,6 +154,6 @@
     "new game clears every bet and resets credit mode"
   ],
   "suite": "Targeted final layout regression at 1050 x 740",
-  "checked_at_utc": "2026-12-11T04:16:48.492127+00:00",
+  "checked_at_utc": "2026-12-11T04:37:54.991700+00:00",
   "renderer": "Windows EdgeChromium / pywebview 6.2.1"
 }

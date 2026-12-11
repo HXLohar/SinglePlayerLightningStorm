@@ -30,6 +30,12 @@ def eligible(rule, target, history, mode):
         return consecutive(5,lambda r:r['skipped'] and r['payload']['result']['wheel']['number'] is None)
     if not paid:
         return False
+    if rule=='near_miss':
+        sector=details.get('wheel_sector');order=details.get('wheel_number_order',[]);assignments=details.get('wheel_assignments',[])
+        if wheel['number'] is not None or type(sector) is not int or not 1<=sector<=37 or sector%2!=1 or len(order)!=20 or len(assignments)!=20:
+            return False
+        neighbors=order[sector//2:sector//2+2]
+        return all(assignments[n-1][0] in BONUS_CAPS and assignments[n-1][1]>1 for n in neighbors)
     if rule=='debt':return mode and record['balance_after']==-30000
     if rule=='bankroll':return not mode and record['balance_after']>=int(target)
     if rule=='leaf_streak':return consecutive(int(target),lambda r:not r['skipped'] and r['payload']['result']['wheel']['number'] is None)
@@ -113,7 +119,15 @@ class Achievements:
                 for row in reader:
                     if not row.get('id') or row['id'] in saved:raise ValueError('Duplicate or missing achievement ID')
                     saved[row['id']]=row
-        rows=[dict(row,**{key:saved.get(row['id'],{}).get(key,'') for key in PROGRESS}) for row in self.catalog]
+        # Legacy bankroll unlocks prove their old numeric threshold, not their Roman tier.
+        bankroll=[row for row in saved.values() if row.get('rule')=='bankroll' and row.get('unlocked_at') and row.get('target','').isdigit()]
+        rows=[]
+        for row in self.catalog:
+            progress=saved.get(row['id'],{})
+            if row['rule']=='bankroll' and not progress.get('unlocked_at'):
+                candidates=[old for old in bankroll if int(old['target'])>=int(row['target'])]
+                if candidates:progress=min(candidates,key=lambda old:old['unlocked_at'])
+            rows.append(dict(row,**{key:progress.get(key,'') for key in PROGRESS}))
         known={row['id'] for row in self.catalog}
         rows.extend(row for key,row in saved.items() if key not in known)
         return rows

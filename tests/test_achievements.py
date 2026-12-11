@@ -39,10 +39,61 @@ class AchievementTests(unittest.TestCase):
         import lightning_storm.achievements as module
         with self.assertRaises(ValueError):Achievements(Path(module.__file__).parent)
 
+    def test_bankroll_tiers_and_legacy_unlocks_migrate_by_proven_amount(self):
+        targets=(30000,100000,250000,1000000,5000000,20000000)
+        for old_target in (100000,1000000,10000000,100000000):
+            with tempfile.TemporaryDirectory() as directory:
+                store=Achievements(directory)
+                tiers=[row for row in store.catalog if row['rule']=='bankroll']
+                self.assertEqual(tuple(int(row['target']) for row in tiers),targets)
+                self.assertEqual(tuple(int(row['stars']) for row in tiers),tuple(range(2,8)))
+                legacy=dict(tiers[0],id='bankroll_I',target=str(old_target),unlocked_at='2026-12-11T02:00:00+08:00',save_name='old.sqlite',round_sequence='8')
+                store._write([legacy])
+                updated=Achievements(directory)
+                earned=[row for row in updated.public() if row['unlocked_at']]
+                self.assertEqual({int(row['target']) for row in earned},{n for n in targets if n<=old_target})
+                self.assertTrue(all(row['save_name']=='old.sqlite' and row['round_sequence']=='8' for row in earned))
+                self.assertEqual(updated.count,len(earned))
+                self.assertEqual(updated.public(),Achievements(directory).public())
+
+    def test_near_miss_uses_physical_neighbors_and_requires_a_paid_badbeat(self):
+        for sector in (1,19,37):
+            for order in (list(range(1,21)),list(reversed(range(1,21)))):
+                r=record(number=None)
+                assignments=[['Fireball',1] for _ in range(20)]
+                left,right=order[sector//2:sector//2+2]
+                assignments[left-1][1]=2;assignments[right-1][1]=50
+                details=r['payload']['result']['details']
+                details.update(wheel_sector=sector,wheel_number_order=order,wheel_assignments=assignments)
+                self.assertTrue(eligible('near_miss','',[r],False))
+                r['skipped']=True
+                self.assertFalse(eligible('near_miss','',[r],False))
+                r['skipped']=False;assignments[left-1][1]=1
+                self.assertFalse(eligible('near_miss','',[r],False))
+                assignments[left-1][1]=2;assignments[right-1][1]=1
+                self.assertFalse(eligible('near_miss','',[r],False))
+                assignments[right-1][1]=50;details['wheel_sector']=sector-1
+                self.assertFalse(eligible('near_miss','',[r],False))
+                details['wheel_sector']=sector;r['payload']['result']['wheel']['number']=1
+                self.assertFalse(eligible('near_miss','',[r],False))
+        self.assertFalse(eligible('near_miss','',[record(number=None)],False))
+
+    def test_near_miss_recovers_from_a_committed_ledger(self):
+        with tempfile.TemporaryDirectory() as directory:
+            result=ResolvedRound(WheelResult())
+            result.details.update(wheel_sector=1,wheel_number_order=list(range(1,21)),
+                                  wheel_assignments=[['Fireball',2],['HotSpot',5]]+[['Fireball',1]]*18)
+            with Session(directory) as session:
+                session.record_round('near-miss',Bets.full(),result)
+            store=Achievements(directory);store.reconcile()
+            row=next(row for row in store.public() if row['id']=='near_miss')
+            self.assertEqual(row['stars'],2)
+            self.assertTrue(row['unlocked_at'])
+
     def test_catalog_translations_ids_difficulty_and_cross_save_csv(self):
         with tempfile.TemporaryDirectory() as directory:
             a=Achievements(directory);b=Achievements(directory)
-            self.assertEqual(len(a.catalog),31)
+            self.assertEqual(len(a.catalog),34)
             for row in a.catalog:
                 for language in ('zh_Hans','zh_Hant','en','es'):
                     self.assertTrue(row['name_'+language]);self.assertTrue(row['description_'+language])
@@ -55,14 +106,16 @@ class AchievementTests(unittest.TestCase):
             self.assertTrue(rows['win_300']['unlocked_at']);self.assertTrue(rows['degenerate']['unlocked_at'])
             self.assertEqual(rows['win_300']['save_name'],'first.sqlite')
             with a.path.open(encoding='utf-8-sig',newline='') as source:
-                self.assertEqual(len(list(csv.DictReader(source))),31)
+                self.assertEqual(len(list(csv.DictReader(source))),34)
 
     def test_multiplier_and_cash_thresholds_and_maximum_bonuses(self):
         for target in (300,500,1000,2000,3000,5000):
             self.assertTrue(eligible('multiplier',str(target),[record(value=target)],False))
             self.assertFalse(eligible('multiplier',str(target),[record(value=target-1)],False))
-        for target in (100000,1000000,10000000,100000000):
+        for target in (30000,100000,250000,1000000,5000000,20000000):
             self.assertTrue(eligible('bankroll',str(target),[record(balance=target)],False))
+            self.assertFalse(eligible('bankroll',str(target),[record(balance=target-1)],False))
+            self.assertFalse(eligible('bankroll',str(target),[record(balance=target,skipped=True)],False))
             self.assertFalse(eligible('bankroll',str(target),[record(balance=target)],True))
         for name in ('BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus'):
             cap=20000 if name=='StormBonus' else 10000
