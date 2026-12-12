@@ -206,7 +206,7 @@ class ApeTests(unittest.TestCase):
                 else:self.assertEqual(self.waits,[])
                 self.assertEqual(self.api.get_extreme_progress(str(work))['progress']['completed'],100)
 
-    def test_stupid_batches_save_partial_results_without_any_pacing(self):
+    def test_drunk_batches_save_partial_results_without_any_pacing(self):
         original=self.model.draw
         for rounds in (100000,1000000):
             with self.subTest(rounds=rounds):
@@ -232,7 +232,7 @@ class ApeTests(unittest.TestCase):
                 self.assertEqual(self.api.extreme_auto_spin(str(rounds),self.bet,rounds),response)
                 self.assertEqual(self.model.draws-first,17)
 
-    def test_stupid_batch_loop_completes_both_counts_with_bounded_cache(self):
+    def test_drunk_batch_loop_completes_both_counts_with_bounded_cache(self):
         self.activate()
         self.api.start_round('ordinary',self.bet);self.api.reveal_wheel('ordinary');self.api.complete_round('ordinary')
         template=self.api._last
@@ -284,6 +284,61 @@ class ApeTests(unittest.TestCase):
         self.assertFalse(self.api.get_extreme_progress(None)['ok'])
         self.api.new_game()
         self.assertIsNone(self.api.get_extreme_progress('progress')['progress'])
+
+    def test_drunk_stop_does_not_wait_for_the_game_lock_and_keeps_current_round(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        self.activate()
+        self.assertFalse(self.api.stop_extreme(None)['ok'])
+        self.assertFalse(self.api.stop_extreme('inactive')['accepted'])
+        original=self.model.draw;blocked=Event();release=Event()
+        def draw():
+            if self.model.draws==3:
+                blocked.set()
+                if not release.wait(5):raise ValueError('Test timed out')
+            return original()
+        self.model.draw=draw
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            job=pool.submit(self.api.extreme_auto_spin,'drunk-stop',self.bet,1000000)
+            try:
+                self.assertTrue(blocked.wait(5))
+                self.assertFalse(self.api.stop_extreme('wrong-id')['accepted'])
+                self.assertTrue(self.api.stop_extreme('drunk-stop')['accepted'])
+                self.assertTrue(self.api.stop_extreme('drunk-stop')['accepted'])
+                self.assertFalse(job.done())
+            finally:release.set()
+            response=job.result(timeout=5)
+        self.assertTrue(response['ok'],response)
+        summary=response['summary']
+        self.assertEqual((summary['completed'],summary['total_bet'],summary['payout'],summary['net']),(4,40,0,-40))
+        self.assertTrue(summary['cancelled'])
+        self.assertIsNone(summary['stopped_reason'])
+        self.assertEqual(summary['last_sequence'],4)
+        self.assertIsNone(response['state']['pending'])
+        self.assertEqual(self.api.get_extreme_progress('drunk-stop')['progress']['completed'],4)
+        self.assertFalse(self.api.stop_extreme('drunk-stop')['accepted'])
+        self.assertEqual(len(read_session(self.api._session.path)['rounds']),4)
+        self.assertEqual(self.api.extreme_auto_spin('drunk-stop',self.bet,1000000),response)
+        self.assertEqual(self.model.draws,4)
+        self.assertEqual(self.waits,[])
+        self.model.draw=original
+        following=self.api.extreme_auto_spin('next-batch',self.bet,100)
+        self.assertTrue(following['ok'],following)
+        self.assertEqual(following['summary']['completed'],100)
+        self.assertFalse(following['summary']['cancelled'])
+
+    def test_paced_batches_cannot_be_cancelled_with_drunk_stop(self):
+        self.activate()
+        original=self.model.draw
+        accepted=[]
+        def draw():
+            accepted.append(self.api.stop_extreme('paced')['accepted'])
+            return original()
+        self.model.draw=draw
+        result=self.api.extreme_auto_spin('paced',self.bet,100)
+        self.assertTrue(result['ok'],result)
+        self.assertEqual(accepted,[False]*100)
+        self.assertFalse(result['summary']['cancelled'])
 
     def test_top_five_rank_final_multiplier_then_boost_then_latest_round(self):
         from lightning_storm.bonuses import BonusResult

@@ -5,7 +5,7 @@ from pathlib import Path
 from random import Random
 import json
 import sqlite3
-from threading import RLock
+from threading import Event, RLock
 from time import monotonic, sleep
 
 from .core import BET_LIMITS, CHIP_VALUES, Bets, ResolvedRound, Session, canonical, integer, read_session
@@ -77,6 +77,7 @@ class GameAPI:
         self._requests = {}
         self._extreme_requests = {}
         self._extreme_progress = None
+        self._extreme_control = None
         self._achievements = Achievements(self._directory)
         self._achievement_events = self._achievements.reconcile()
         # Only closed files are safe to remove: another app may own an active temporary.
@@ -161,6 +162,7 @@ class GameAPI:
         self._last, self._requests = None, {}
         self._extreme_requests = {}
         self._extreme_progress = None
+        self._extreme_control = None
         self._settled_low = self._session.balance
         self._recent = []
         self._achievement_rounds = []
@@ -204,46 +206,64 @@ class GameAPI:
         summary={'requested':rounds,'completed':0,'balance_before':self._session.balance,
                  'total_bet':0,'payout':0,'outcomes':{name:0 for name in ('Leaf','BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus')},
                  'top_results':{name:[] for name in ('BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus')},
-                 'stopped_reason':None,'first_sequence':None,'last_sequence':None}
-        self._extreme_progress={'id':request_id,'completed':0,'requested':rounds}
+                 'stopped_reason':None,'cancelled':False,'first_sequence':None,'last_sequence':None}
         started=monotonic() if rounds<=2000 else None
-        for index in range(rounds):
-            try:
-                self._start_round(f'extreme:{request_id}:{index}',payload)
-                p=self._pending
-                p['choice']=p['fallback_choice']
-                p['choice_method']='random' if p['bonus'] and len(p['bonus'].options)>1 else 'automatic'
-                p['phase']='bonus'
-                self._finish(p['choice'])
-            except (ValueError,OSError,sqlite3.DatabaseError) as exc:
-                summary['stopped_reason']=str(exc)
-                break
-            record=self._last
-            # Batch retries use the batch summary; individual records remain in SQLite.
-            self._requests.pop(p['id'],None)
-            summary['completed']+=1
-            summary['total_bet']+=record['total_bet']
-            summary['payout']+=record['payout']
-            summary['outcomes'][record['payload']['result']['wheel']['bonus'] or 'Leaf']+=1
-            result=record['payload']['result'];wheel=result['wheel']
-            if wheel['bonus']:
-                top=summary['top_results'][wheel['bonus']]
-                top.append({'sequence':record['sequence'],'number':wheel['number'],
-                            'multiplier':result['multiplier'],'boost':wheel['boost'],
-                            'participated':record['effective_stake']>0,
-                            'mean':result['details']['final_summary']['mean'] if wheel['bonus'] in ('HotSpot','StormBonus') else None})
-                top.sort(key=lambda row:(-row['multiplier'],-row['boost'],-row['sequence']))
-                del top[5:]
-            if summary['first_sequence'] is None:summary['first_sequence']=record['sequence']
-            summary['last_sequence']=record['sequence']
-            if started is not None:
-                remaining=started+summary['completed']/50-monotonic()
-                if remaining>0:sleep(remaining)
-            self._extreme_progress={'id':request_id,'completed':summary['completed'],'requested':rounds}
+        control=(request_id,Event()) if rounds>2000 else None
+        self._extreme_control=control
+        self._extreme_progress={'id':request_id,'completed':0,'requested':rounds}
+        try:
+            for index in range(rounds):
+                if control and control[1].is_set():
+                    summary['cancelled']=True
+                    break
+                try:
+                    self._start_round(f'extreme:{request_id}:{index}',payload)
+                    p=self._pending
+                    p['choice']=p['fallback_choice']
+                    p['choice_method']='random' if p['bonus'] and len(p['bonus'].options)>1 else 'automatic'
+                    p['phase']='bonus'
+                    self._finish(p['choice'])
+                except (ValueError,OSError,sqlite3.DatabaseError) as exc:
+                    summary['stopped_reason']=str(exc)
+                    break
+                record=self._last
+                # Batch retries use the batch summary; individual records remain in SQLite.
+                self._requests.pop(p['id'],None)
+                summary['completed']+=1
+                summary['total_bet']+=record['total_bet']
+                summary['payout']+=record['payout']
+                summary['outcomes'][record['payload']['result']['wheel']['bonus'] or 'Leaf']+=1
+                result=record['payload']['result'];wheel=result['wheel']
+                if wheel['bonus']:
+                    top=summary['top_results'][wheel['bonus']]
+                    top.append({'sequence':record['sequence'],'number':wheel['number'],
+                                'multiplier':result['multiplier'],'boost':wheel['boost'],
+                                'participated':record['effective_stake']>0,
+                                'mean':result['details']['final_summary']['mean'] if wheel['bonus'] in ('HotSpot','StormBonus') else None})
+                    top.sort(key=lambda row:(-row['multiplier'],-row['boost'],-row['sequence']))
+                    del top[5:]
+                if summary['first_sequence'] is None:summary['first_sequence']=record['sequence']
+                summary['last_sequence']=record['sequence']
+                if started is not None:
+                    remaining=started+summary['completed']/50-monotonic()
+                    if remaining>0:sleep(remaining)
+                self._extreme_progress={'id':request_id,'completed':summary['completed'],'requested':rounds}
+        finally:
+            self._extreme_control=None
         summary['balance_after']=self._session.balance
         summary['net']=summary['payout']-summary['total_bet']
         self._extreme_requests[request_id]={'signature':signature,'summary':summary}
         return {**self._state(),'summary':summary}
+
+    def stop_extreme(self, request_id):
+        # Do not acquire the game lock: the running batch holds it until it finishes.
+        if not isinstance(request_id,str) or not 1<=len(request_id)<=96:
+            return {'ok':False,'error':'Invalid batch request'}
+        control=self._extreme_control
+        if not control or control[0]!=request_id:
+            return {'ok':True,'accepted':False}
+        control[1].set()
+        return {'ok':True,'accepted':True}
 
     def get_extreme_progress(self, request_id):
         # The batch holds the game lock; publish whole snapshots so polling never waits for it.
