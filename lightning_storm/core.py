@@ -304,7 +304,7 @@ class Session:
         self.close()
 
 
-def read_session(path):
+def read_session(path, *, metadata_only=False, achievements_only=False):
     """Read-only archive access, including a file left active by an interrupted process."""
     uri = Path(path).resolve().as_uri()+'?mode=ro'
     with closing(sqlite3.connect(uri, uri=True)) as db:
@@ -321,7 +321,17 @@ def read_session(path):
         if session['ape_mode']:session['balance_floor']=None
         for name in ('starting_balance', 'balance'):
             session[name] = int(session[name])
-        records = [record_dict(row) for row in db.execute('SELECT * FROM rounds ORDER BY sequence')]
+        if metadata_only:
+            return {'session': session, 'count': db.execute('SELECT COUNT(*) FROM rounds').fetchone()[0]}
+        records = []
+        truncated = False
+        for row in db.execute('SELECT * FROM rounds ORDER BY sequence'):
+            record = record_dict(row)
+            # Ape mode lasts until the end of the save and cannot unlock achievements.
+            if achievements_only and session['ape_mode'] and record['payload']['result']['details'].get('ape_mode'):
+                truncated = True
+                break
+            records.append(record)
         balance = session['starting_balance']
         for record in records:
             if record['balance_before'] != balance:
@@ -329,6 +339,6 @@ def read_session(path):
             balance = balance-record['total_bet']+record['payout']
             if record['balance_after'] != balance:
                 raise ValueError('Save ledger has an inconsistent closing balance')
-        if balance != session['balance']:
+        if not truncated and balance != session['balance']:
             raise ValueError('Save balance does not match its round ledger')
         return {'session': session, 'rounds': records}

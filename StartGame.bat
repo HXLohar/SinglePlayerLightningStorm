@@ -1,5 +1,6 @@
 @echo off
 setlocal
+echo Starting Lightning Storm...
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
     echo Creating Python 3.13 environment...
@@ -12,7 +13,8 @@ if errorlevel 1 (
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt
     if errorlevel 1 goto failed
 )
-".venv\Scripts\python.exe" -m lightning_storm %*
+echo Loading saves and achievements...
+".venv\Scripts\python.exe" -u -m lightning_storm %*
 if errorlevel 1 goto failed
 exit /b 0
 :failed

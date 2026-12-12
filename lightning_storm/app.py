@@ -83,8 +83,10 @@ class GameAPI:
         # Only closed files are safe to remove: another app may own an active temporary.
         for path in self._directory.glob('*.sqlite'):
             try:
-                info=read_session(path)['session']
-                if info['temporary'] and info['status']=='closed':path.unlink()
+                info=read_session(path,metadata_only=True)['session']
+                if info['temporary'] and info['status']=='closed':
+                    read_session(path)  # Validate the full ledger before deletion.
+                    path.unlink()
             except (ValueError,OSError,sqlite3.DatabaseError,KeyError,TypeError):pass
         self._achievement_rounds = []
 
@@ -411,10 +413,10 @@ class GameAPI:
         saves = []
         for path in sorted(self._directory.glob('*.sqlite'),reverse=True):
             try:
-                archive = read_session(self._archive_path(path.name))
+                archive = read_session(self._archive_path(path.name),metadata_only=True)
                 if archive['session']['temporary'] and (not self._session or path!=self._session.path):continue
                 saves.append({'name':path.name, 'created_at':archive['session']['created_at'],
-                              'balance':str(archive['session']['balance']), 'rounds':len(archive['rounds']),
+                              'balance':str(archive['session']['balance']), 'rounds':archive['count'],
                               'current':bool(self._session and path == self._session.path)})
             except (ValueError, OSError, sqlite3.DatabaseError, TypeError, KeyError):
                 saves.append({'name':path.name, 'error':'存檔無法讀取或版本不支援'})
