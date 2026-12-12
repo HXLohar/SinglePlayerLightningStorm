@@ -6,6 +6,7 @@ from random import Random
 import json
 import sqlite3
 from threading import RLock
+from time import monotonic, sleep
 
 from .core import CHIP_VALUES, Bets, ResolvedRound, Session, canonical, integer, read_session
 from .model import ApproximateModel
@@ -202,6 +203,7 @@ class GameAPI:
                  'top_results':{name:[] for name in ('BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus')},
                  'stopped_reason':None,'first_sequence':None,'last_sequence':None}
         self._extreme_progress={'id':request_id,'completed':0,'requested':rounds}
+        started=monotonic()
         for index in range(rounds):
             try:
                 self._start_round(f'extreme:{request_id}:{index}',payload)
@@ -228,6 +230,8 @@ class GameAPI:
                 del top[5:]
             if summary['first_sequence'] is None:summary['first_sequence']=record['sequence']
             summary['last_sequence']=record['sequence']
+            remaining=started+summary['completed']/50-monotonic()
+            if remaining>0:sleep(remaining)
             self._extreme_progress={'id':request_id,'completed':summary['completed'],'requested':rounds}
         summary['balance_after']=self._session.balance
         summary['net']=summary['payout']-summary['total_bet']

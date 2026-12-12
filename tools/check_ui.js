@@ -36,15 +36,15 @@ assert.ok(negativeAxis.bottom<-589856n&&negativeAxis.ticks.includes(0n));checks+
 vm.runInContext(appSource.slice(appSource.indexOf('function chartLabels('),appSource.indexOf('function renderChart('))+'\nthis.place=chartLabels;',axisContext);
 for(const y of [35,40,100,190,195]){
   const labels=axisContext.place(['actual','best','mean','worst'].map((key,i)=>({key,y:y+i/10})));
-  assert.equal(labels[0].center,y);checks++;
+  assert.equal(labels[0].center,Math.max(55,Math.min(y,257)));checks++;
   labels.forEach((p,i)=>labels.slice(i+1).forEach(q=>{assert.ok(Math.abs(p.center-q.center)>=36);checks++;}));
 }
 const tied=axisContext.place(['actual','best','mean','worst'].map(key=>({key,y:100,value:'7000.00'})));
-assert.equal(tied[0].center,100);assert.deepEqual([...tied].sort((a,b)=>a.center-b.center).map(p=>p.key),['best','mean','actual','worst']);checks+=2;
+assert.equal(tied[0].center,127);assert.deepEqual([...tied].sort((a,b)=>a.center-b.center).map(p=>p.key),['best','mean','actual','worst']);checks+=2;
 for(const a of [35,175,315])for(const b of [35,175,315])for(const c of [35,175,315])for(const d of [35,175,315]){
   const labels=axisContext.place(['actual','best','mean','worst'].map((key,i)=>({key,y:[a,b,c,d][i]})));
-  assert.equal(labels[0].center,a);assert.ok(labels.every((p,i)=>labels.slice(i+1).every(q=>Math.abs(p.center-q.center)>=36)));
-  const order=[...labels].sort((p,q)=>p.center-q.center),priority={best:0,mean:1,actual:2,worst:3};assert.ok(order.every((p,i)=>!i||order[i-1].y<p.y||(order[i-1].y===p.y&&priority[order[i-1].key]<priority[p.key])));assert.ok(labels.every(p=>p.center-17>=-93&&p.center+17<=443));checks++;
+  assert.ok(labels.every((p,i)=>labels.slice(i+1).every(q=>Math.abs(p.center-q.center)>=36)));
+  const order=[...labels].sort((p,q)=>p.center-q.center),priority={best:0,mean:1,actual:2,worst:3};assert.ok(order.every((p,i)=>!i||order[i-1].y<p.y||(order[i-1].y===p.y&&priority[order[i-1].key]<priority[p.key])));const rank=order.findIndex(p=>p.key==='actual');assert.equal(labels[0].center,Math.max(55+rank*36,Math.min(a,365-(3-rank)*36)));assert.ok(labels.every(p=>p.center-17>=38&&p.center+17<=382));checks++;
 }
 const presentationSource=fs.readFileSync(path.join(root,'presentations.js'),'utf8');
 const stripContext=vm.createContext({});vm.runInContext(presentationSource.split('\n').find(line=>line.startsWith('function monsterStrip('))+'\nthis.strip=monsterStrip;',stripContext);
@@ -135,5 +135,13 @@ for(const [rate,last] of [['70.00','9550.00'],['80.00','9700.00'],['87.00','9805
 const fractional=rtpContext.series([{balance:'100',total_bet:'0'},...Array.from({length:10},(_,i)=>({sequence:i+1,balance:'100',total_bet:'1'}))],'95.12');assert.equal(fractional.at(-1).balance,'99.51');checks++;
 const huge='1000000000000000000000000000000',hugeRtp=rtpContext.series([{balance:huge},{balance:huge,total_bet:huge}],'105.00');assert.equal(rtpContext.cents(hugeRtp[1].balance),BigInt(huge)*105n);checks++;
 assert.equal(rtpContext.series([{balance:'0'},{balance:'0',total_bet:'1'}],'87.00')[1].balance,'-0.13');checks++;
-const tiedFive=axisContext.place(['actual','best','mean','worst','rtp'].map(key=>({key,y:100,amount:700000n})));assert.deepEqual([...tiedFive].sort((a,b)=>a.center-b.center).map(p=>p.key),['best','mean','actual','worst','rtp']);assert.equal(tiedFive[0].center,100);checks+=2;
-checkAutoSpins().then(()=>console.log(`${checks} localization, keyboard, reels, countdown, auto-spin and chart checks passed.`)).catch(error=>{console.error(error);process.exitCode=1;});
+const tiedFive=axisContext.place(['actual','best','mean','worst','rtp'].map(key=>({key,y:100,amount:700000n})));assert.deepEqual([...tiedFive].sort((a,b)=>a.center-b.center).map(p=>p.key),['best','mean','actual','worst','rtp']);assert.equal(tiedFive[0].center,127);checks+=2;
+async function checkExtremeCompletion(){
+  let shown=false,rendered=0;
+  const stage={classList:{remove(){}},replaceChildren(){}},button={disabled:true,focus(){}},dialog={showModal(){shown=true;},close(){shown=false;}},nodes={'stage':stage,'view-extreme-results':button,'extreme-progress-dialog':dialog,'extreme-summary-dialog':{showModal(){rendered++;}}};
+  const response={summary:{completed:100,requested:100},state:{save_name:'fast',last_round:null}};
+  const runtime=vm.createContext({state:{ape_mode:true,active:true,pending:null},busy:false,autoLeft:0,extremeDurations:{100:2000},wagerCost:()=>10n,wagerProblem:()=>null,toast(){},$:id=>nodes[id],crypto:{randomUUID:()=> 'fast'},renderExtremeProgress(){},stopChoiceCountdown(){},setInterval:()=>1,clearInterval(){},api:async()=>response,bets:()=>({}),delay:()=>{throw Error('Client must not wait after the backend finishes');},renderExtremeSummary(){},renderState(){},lastSequence:null,action:async fn=>fn()});
+  vm.runInContext(appSource.slice(appSource.indexOf('async function extremeAutoSpin('),appSource.indexOf('function renderState('))+';this.run=extremeAutoSpin;',runtime);
+  const completed=runtime.run(100);for(let i=0;i<8;i++)await Promise.resolve();assert.ok(!button.disabled&&shown&&rendered===0);checks++;button.onclick();await completed;assert.equal(rendered,1);assert.equal(shown,false);checks+=2;
+}
+Promise.all([checkAutoSpins(),checkExtremeCompletion()]).then(()=>console.log(`${checks} localization, keyboard, reels, countdown, auto-spin and chart checks passed.`)).catch(error=>{console.error(error);process.exitCode=1;});

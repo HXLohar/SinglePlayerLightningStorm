@@ -2,6 +2,7 @@ from contextlib import closing
 from dataclasses import asdict
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from lightning_storm.app import GameAPI
 from lightning_storm.achievements import Achievements, eligible
@@ -13,6 +14,15 @@ from test_app import FixedModel
 
 class ApeTests(unittest.TestCase):
     def setUp(self):
+        self.elapsed=0.0
+        self.waits=[]
+        def wait(seconds):
+            self.waits.append(seconds)
+            self.elapsed+=seconds
+        clock_patch=patch('lightning_storm.app.monotonic',side_effect=lambda:self.elapsed)
+        sleep_patch=patch('lightning_storm.app.sleep',side_effect=wait)
+        clock_patch.start();self.addCleanup(clock_patch.stop)
+        sleep_patch.start();self.addCleanup(sleep_patch.stop)
         self.temp=tempfile.TemporaryDirectory()
         self.model=FixedModel()
         self.api=GameAPI(self.temp.name,model=self.model,seed=42)
@@ -92,9 +102,11 @@ class ApeTests(unittest.TestCase):
         self.assertFalse(self.api.extreme_auto_spin('locked',self.bet,100)['ok'])
         self.activate()
         for rounds in (100,250,500,1000,2000):
+            started=self.elapsed
             response=self.api.extreme_auto_spin(str(rounds),self.bet,rounds)
             self.assertTrue(response['ok'],response)
             self.assertEqual(response['summary']['completed'],rounds)
+            self.assertAlmostEqual(self.elapsed-started,rounds/50)
         self.assertEqual(self.api.get_state()['state']['completed_rounds'],3850)
         before=self.model.draws
         for rounds in (10,99,101,2001,True,'100'):
@@ -154,6 +166,24 @@ class ApeTests(unittest.TestCase):
         for rule in store.catalog:
             self.assertFalse(eligible(rule['rule'],rule['target'],[record]*10,True),rule['id'])
         self.assertEqual(next(r for r in store.public() if r['id']=='leaf_10')['stars'],5)
+
+    def test_uniform_pacing_counts_work_and_does_not_delay_slow_batches(self):
+        original=self.model.draw
+        for work,expected in ((.007,2.0),(.03,3.0)):
+            with self.subTest(work=work):
+                self.api.new_game();self.activate();self.elapsed=0;self.waits.clear()
+                def draw():
+                    self.elapsed+=work
+                    return original()
+                self.model.draw=draw
+                result=self.api.extreme_auto_spin(str(work),self.bet,100)
+                self.assertTrue(result['ok'],result)
+                self.assertAlmostEqual(self.elapsed,expected)
+                if work<.02:
+                    self.assertEqual(len(self.waits),100)
+                    self.assertTrue(all(abs(value-.013)<.000001 for value in self.waits))
+                else:self.assertEqual(self.waits,[])
+                self.assertEqual(self.api.get_extreme_progress(str(work))['progress']['completed'],100)
 
     def test_progress_is_live_while_the_batch_owns_the_game_lock(self):
         from concurrent.futures import ThreadPoolExecutor
