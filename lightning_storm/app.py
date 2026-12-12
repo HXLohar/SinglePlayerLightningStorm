@@ -56,7 +56,7 @@ class GameAPI:
         self._directory = Path(directory).resolve()
         self._directory.mkdir(parents=True, exist_ok=True)
         self._preferences = self._directory/'preferences.json'
-        self._language = 'zh-Hans'
+        self._language = 'en'
         try:
             language=json.loads(self._preferences.read_text(encoding='utf-8')).get('language')
             if language in ('zh-Hans','zh-Hant','en','es'):
@@ -103,6 +103,7 @@ class GameAPI:
                 resolved = p['bonus'].resolved(p['wheel'],p['choice']) if p['bonus'] else ResolvedRound(p['wheel'])
                 pending['presentation'] = {'skipped':p['skipped'],'effective_stake':pending['effective_stake'],
                                            'payload':{'result':asdict(resolved),'bets':asdict(p['bets'])}}
+        available_balance=self._session.balance-(pending['total_bet'] if pending else 0) if self._session else 10000+250*stars
         return {'state': {'active': self._session is not None, 'pending': pending,
                           'language':self._language,
                           'degenerate_mode': bool(self._session and self._session.degenerate_mode),
@@ -117,13 +118,13 @@ class GameAPI:
                           'next_debt_limit':str(30000+500*stars),
                           'achievement_total':len(self._achievements.catalog),
                           'achievement_events':self._achievement_events,
-                          'balance': str(self._session.balance-(pending['total_bet'] if pending else 0)) if self._session else str(10000+250*stars),
+                          'balance': str(available_balance),
                           'completed_rounds':self._last['sequence'] if self._last else 0,
                           'recent_rounds':self._recent,
                           'save_name': self._session.path.name if self._session else None,
                           'save_temporary':bool(self._session and self._session.temporary),
                           'can_skip': bool(self._session and not pending and self._session.can_skip()),
-                          'base_bets': CHIP_VALUES if self._session and self._session.ape_mode else CHIP_VALUES[:-1],
+                          'base_bets': CHIP_VALUES if self._session and (self._session.ape_mode or available_balance>=100000) else CHIP_VALUES[:-1],
                           'bet_limits':BET_LIMITS, 'last_round': self._last,
                           'wheel_features': self._features,
                           'wheel_numbers': self._numbers,

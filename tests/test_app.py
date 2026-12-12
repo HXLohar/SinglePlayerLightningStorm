@@ -28,6 +28,35 @@ class FixedModel:
 
 
 class AppTests(unittest.TestCase):
+    def test_first_launch_defaults_to_english_and_invalid_preference_falls_back(self):
+        self.assertEqual(self.api.get_state()['state']['language'],'en')
+        self.api._preferences.write_text('{"language":"unsupported"}',encoding='utf-8')
+        reopened=GameAPI(self.temp.name,model=FixedModel())
+        try:
+            self.assertEqual(reopened.get_state()['state']['language'],'en')
+        finally:
+            reopened._close()
+
+    def test_rainbow_chip_uses_available_balance_with_inclusive_threshold(self):
+        self.assertNotIn(10000,self.api.get_state()['state']['base_bets'])
+        self.model.bonus=BonusResult('Fireball',1,(9001,),(),{})
+        self.api.start_round('reach-threshold',asdict(Bets.from_numbers({1:1},base_bet=10)))
+        high=self.settle('reach-threshold')['state']
+        self.assertEqual(high['balance'],'100000')
+        self.assertIn(10000,high['base_bets'])
+        self.model.bonus=BonusResult('Fireball',1,(2,),(),{})
+        pending=self.api.start_round('reserved',asdict(Bets.from_numbers({1:1},base_bet=10)))['state']
+        self.assertEqual(pending['balance'],'99990')
+        self.assertNotIn(10000,pending['base_bets'])
+        settled=self.settle('reserved')['state']
+        self.assertEqual(settled['balance'],'100010')
+        self.assertIn(10000,settled['base_bets'])
+        self.model.bonus=None
+        self.api.start_round('below-threshold',asdict(Bets.from_numbers({1:2},base_bet=10)))
+        low=self.settle('below-threshold')['state']
+        self.assertEqual(low['balance'],'99990')
+        self.assertNotIn(10000,low['base_bets'])
+
     def test_pending_bet_deduction_does_not_count_as_a_settled_low(self):
         self.model.bonus=BonusResult('Fireball',1,(6,),(),{})
         pending=self.api.start_round('pending-low',asdict(Bets.from_numbers({1:990},base_bet=10)))['state']

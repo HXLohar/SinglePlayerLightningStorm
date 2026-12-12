@@ -1,8 +1,9 @@
 'use strict';
 const languages=['zh-Hans','zh-Hant','en','es'];
-let language='zh-Hans';
+let language='en';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  resetZoom:['重设','重設','Reset','Restablecer'],
   hitsCount:['命中 {count} 次','命中 {count} 次','{count} hits','{count} aciertos'],
   roundRange:['回合 #{first}–#{last}','回合 #{first}–#{last}','Rounds #{first}–#{last}','Rondas #{first}–#{last}'],
   spotBetLimit:['{name} 的下注上限为 {limit} PTS。','{name} 的下注上限為 {limit} PTS。','The bet limit for {name} is {limit} PTS.','El límite de apuesta para {name} es {limit} PTS.'],
@@ -101,7 +102,7 @@ const messages={
   back:['返回游玩 →','返回遊玩 →','Back to play →','Volver al juego →'],
   archiveNote:['只读回顾 · {name} · {version} · 仅统计已完成回合','唯讀回顧 · {name} · {version} · 僅統計已完成回合','Read only · {name} · {version} · Completed rounds only','Solo lectura · {name} · {version} · Solo rondas completadas'],
   chart:['余额走势','餘額走勢','Bankroll history','Evolución del saldo'],
-  chartHint:['移动指针查看每回合余额','移動游標查看每回合餘額','Move the pointer to inspect balances','Mueve el cursor para ver los saldos'],
+  chartHint:['移动查看 · 横向拖选放大','移動查看 · 橫向拖選放大','Hover to inspect · Drag horizontally to zoom','Pasa para ver · Arrastra horizontalmente para ampliar'],
   actual:['实际余额','實際餘額','Actual balance','Saldo real'],
   best:['最佳','最佳','Best','Mejor'],
   mean:['均值','均值','Avg','Prom.'],
