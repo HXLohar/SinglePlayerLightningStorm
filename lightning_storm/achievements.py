@@ -175,10 +175,10 @@ class Achievements:
         ids={row['id'] for row in self.catalog if eligible(row['rule'],row['target'],history,mode)}
         return self.unlock(ids,record['settled_at'],save,record['sequence'])
 
-    def reconcile(self):
+    def reconcile(self, only_path=None):
         """Recover unlocks from committed ledgers, including interrupted CSV writes."""
         archives=[];new=[]
-        for path in self.directory.glob('*.sqlite'):
+        for path in ([only_path] if only_path else self.directory.glob('*.sqlite')):
             try:archives.append((path.name,read_session(path,achievements_only=True)))
             except (ValueError,OSError,sqlite3.DatabaseError,TypeError,KeyError):continue
         for name,archive in sorted(archives,key=lambda item:item[1]['session']['created_at']):

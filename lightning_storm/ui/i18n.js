@@ -3,6 +3,9 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='en';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  openSave:['打开存档…','開啟存檔…','Open save…','Abrir archivo…'],
+  openCurrent:['打开当前存档','開啟目前存檔','Open current save','Abrir partida actual'],
+  loadingSave:['正在加载存档…','正在載入存檔…','Loading save…','Cargando archivo…'],
   resetZoom:['重设','重設','Reset','Restablecer'],
   hitsCount:['命中 {count} 次','命中 {count} 次','{count} hits','{count} aciertos'],
   roundRange:['回合 #{first}–#{last}','回合 #{first}–#{last}','Rounds #{first}–#{last}','Rondas #{first}–#{last}'],

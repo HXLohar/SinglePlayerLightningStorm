@@ -7,7 +7,7 @@ from unittest.mock import patch
 from lightning_storm.app import GameAPI, transport, WINDOW_TITLES
 from lightning_storm.bonuses import BonusResult, hot_spot, lightning_storm, fireball
 from lightning_storm.achievements import Achievements
-from lightning_storm.core import Bets, WheelResult, Session, read_session
+from lightning_storm.core import ResolvedRound, Bets, WheelResult, Session, read_session
 
 
 class FixedModel:
@@ -113,15 +113,26 @@ class AppTests(unittest.TestCase):
         following=self.api.new_game()['state']
         self.assertEqual((following['session_achievement_stars'],following['balance'],following['debt_limit']),(11,'12750','35500'))
 
-    def test_closed_temporary_cleanup_recovers_achievements_first(self):
-        orphan=Session(self.temp.name,temporary=True)
-        orphan.enable_degenerate();path=orphan.path
-        orphan.close(discard_temporary=False)
-        self.assertTrue(path.exists())
-        recovered=GameAPI(self.temp.name,model=FixedModel())
-        self.assertFalse(path.exists())
-        self.assertTrue(next(r for r in recovered.get_achievements()['achievements'] if r['id']=='degenerate')['unlocked_at'])
-        recovered._close()
+    def test_launch_skips_old_saves_until_manual_selection(self):
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as other:
+            with Session(other) as old:
+                old.record_round('first',Bets.full(),ResolvedRound(WheelResult()))
+                path=old.path
+            with patch('pathlib.Path.glob',side_effect=AssertionError('unexpected scan')), patch('lightning_storm.app.read_session') as read:
+                reopened=GameAPI(self.temp.name,model=FixedModel())
+                reopened.new_game()
+                reopened._window=Mock()
+                reopened._window.create_file_dialog.side_effect=[None,(str(path),)]
+                self.assertFalse(reopened.pick_save()['selected'])
+                self.assertTrue(reopened.pick_save()['selected'])
+                read.assert_not_called()
+            try:
+                self.assertEqual(reopened.get_history('picked')['name'],path.name)
+                self.assertEqual(reopened.get_round('picked',1)['record']['sequence'],1)
+                self.assertEqual(reopened.get_history('current')['summary']['rounds'],0)
+            finally:
+                reopened._close()
 
     def test_unqualified_new_game_and_close_discard_only_current_temporaries(self):
         first=self.api._session.path

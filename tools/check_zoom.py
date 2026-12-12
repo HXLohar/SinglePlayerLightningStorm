@@ -28,7 +28,7 @@ await api('reveal_wheel','reserved');renderState((await api('complete_round','re
 await settle('high-again',cover);assert(state.base_bets.includes(10000),'settlement above 100K restores the chip');
 const funded=state;renderState({...state,balance:'100000'});chipBets.fill(0n);chipBets[0]=50010n;updateWager();assert(!$('double-bets').disabled,'capped double uses the resulting 100K cost instead of raw doubled cost');$('double-bets').click();assert(chipBets[0]===100000n&&$('bet-amount-0').textContent==='100,000','double clamps 50010 to 100K and updates the stake label');
 renderState({...funded,ape_mode:true,balance:'-100'});chipBets[0]=100000n;chipBets[1]=70n;chipBets[20]=25010n;chipBets[21]=15010n;updateWager();$('double-bets').click();assert(chipBets[0]===100000n&&chipBets[1]===140n&&chipBets[20]===50000n&&chipBets[21]===30000n,'Ape double clamps number and both Chaser caps while doubling other spots');renderState(funded);chipBets.fill(0n);updateWager();
-await showHistory();const original=historyData;
+showHistory();await openHistory('current');const original=historyData;
 const series=Array.from({length:101},(_,sequence)=>({sequence,balance:String(sequence===5?900000:10000+sequence*100),total_bet:sequence?'200':'0',skipped:false}));
 const alternate={missing_option_rounds:[],series:Object.fromEntries(['best','mean','worst'].map((key,k)=>[key,series.map(p=>({...p,balance:String(Number(p.balance)+(p.sequence<10?0:(k===0?2000:k===1?500:-3000)))}))]))};
 historyData={...original,summary:{...original.summary,balance_series:series,counterfactual:alternate}};renderHistory();

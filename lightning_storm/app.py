@@ -79,15 +79,8 @@ class GameAPI:
         self._extreme_progress = None
         self._extreme_control = None
         self._achievements = Achievements(self._directory)
-        self._achievement_events = self._achievements.reconcile()
-        # Only closed files are safe to remove: another app may own an active temporary.
-        for path in self._directory.glob('*.sqlite'):
-            try:
-                info=read_session(path,metadata_only=True)['session']
-                if info['temporary'] and info['status']=='closed':
-                    read_session(path)  # Validate the full ledger before deletion.
-                    path.unlink()
-            except (ValueError,OSError,sqlite3.DatabaseError,KeyError,TypeError):pass
+        self._achievement_events = []
+        self._picked_save = None
         self._achievement_rounds = []
 
     def _state(self):
@@ -155,12 +148,13 @@ class GameAPI:
         if self._pending:
             raise ValueError('請先完成目前回合與 Bonus 過程。')
         if self._session:
-            self._achievement_events.extend(self._achievements.reconcile())
+            self._achievement_events.extend(self._achievements.reconcile(self._session.path))
         stars=self._achievements.total_stars
         if self._session:
             self._session.close()
         self._session = Session(self._directory, model_version=self._model.version,temporary=True,
                                 achievement_stars=stars)
+        self._picked_save = None
         self._last, self._requests = None, {}
         self._extreme_requests = {}
         self._extreme_progress = None
@@ -398,7 +392,21 @@ class GameAPI:
         self._finish(self._pending['choice'])
         return self._state()
 
+    @bridge
+    def pick_save(self):
+        selected = self._window.create_file_dialog(directory=str(self._directory),
+                                                   file_types=('SQLite (*.sqlite)',))
+        if not selected:
+            return {'selected':False}
+        path = Path(selected[0]).resolve()
+        if not path.is_file() or path.suffix.lower() != '.sqlite':
+            raise ValueError('Invalid save file')
+        self._picked_save = path
+        return {'selected':True}
+
     def _archive_path(self, name):
+        if name == 'picked' and self._picked_save:
+            return self._picked_save
         if name == 'current' and self._session:
             return self._session.path
         if not isinstance(name, str) or Path(name).name != name or not name.endswith('.sqlite'):
@@ -452,7 +460,8 @@ class GameAPI:
                     p=self._pending
                     choice=p['choice'] if p['choice'] is not None else p['fallback_choice']
                     self._finish(choice, automatic=True)
-                self._achievement_events.extend(self._achievements.reconcile())
+                if self._session:
+                    self._achievement_events.extend(self._achievements.reconcile(self._session.path))
             except (OSError,ValueError,sqlite3.DatabaseError):
                 preserve=True
             finally:

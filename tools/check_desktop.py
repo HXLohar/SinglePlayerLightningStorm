@@ -57,7 +57,7 @@ CHECKS = r"""
   await until(()=>state&&!busy);
   assert(state.active&&state.save_name&&chipValue===10&&document.getElementById('spin').disabled,'startup creates a playable save with chip 10');
   assert(document.getElementById('recent-rounds').textContent===t('noHistory'),'large empty history message');
-  assert(document.getElementById('history-tab').disabled,'statistics unavailable before the first completed round');
+  assert(document.getElementById('open-current').disabled,'statistics unavailable before the first completed round');
   for(const locale of ['zh-Hant','es','zh-Hans','en']){await changeLanguage(locale);assert(document.getElementById('spin').textContent.includes(t('spin')),'static UI translated: '+locale);}
   assert(document.querySelectorAll('#language-options [data-language]').length===4,'four selectable languages');
   const translatedBody=document.body.cloneNode(true);translatedBody.querySelectorAll('#settings-view,pre,script').forEach(node=>node.remove());
@@ -67,7 +67,7 @@ CHECKS = r"""
   await click('new-game',()=>state.active);
   assert(document.getElementById('stage').children.length===0&&!document.getElementById('feature-legend'),'duplicate result panel and bottom legend removed');
   const largeWheel=document.querySelector('.wheel-shell').getBoundingClientRect();assert(largeWheel.width>450,'wheel enlarged beyond the old 350 pixel cap');
-  await showHistory();assert(document.getElementById('history-view').hidden,'empty new game cannot open statistics');
+  showHistory();assert($('archive-content').hidden&&!historyData&&!$('open-save').disabled,'empty game can pick an archive without loading one');showPlay();
   assert(state.model_rtp.numbers===.9513,'calibrated model RTP still supplied by the backend');
   assert(document.querySelector('.arena-label').hidden&&document.getElementById('round-tag').hidden,'middle section title and round tag removed from view');
   assert(!document.querySelector('#chip-picker').textContent.includes('▾'),'chip picker has no down arrow');
@@ -189,11 +189,11 @@ CHECKS = r"""
   const numbered=state.last_round.payload.result.details.wheel_assignments;
   assert(state.wheel_numbers.every((number,i)=>numbered[number-1][0]===state.wheel_features[i]),'number permutation preserves physical feature positions');
   assert(document.getElementById('skip').disabled,'sixth consecutive skip disabled');
-  await click('history-tab',()=>!!historyData);
+  showHistory();await click('open-current',()=>!!historyData);
   assert(historyData.summary.paid_rounds===6&&historyData.summary.skipped_rounds===5,'statistics exclude skip wagers');
   assert(getComputedStyle(document.body).overflowY!=='hidden','statistics can scroll after switching away from an open Bonus');
   assert(document.querySelectorAll('#balance-chart svg').length===1,'balance chart renders');
-  for(const locale of ['zh-Hans','zh-Hant','es','en']){await changeLanguage(locale);assert(document.querySelector('#save-picker option:checked').textContent.includes(t('current'))&&document.querySelector('#stats-cards').textContent.includes(t('totalWager')),'statistics and save picker translated: '+locale);}
+  for(const locale of ['zh-Hans','zh-Hant','es','en']){await changeLanguage(locale);assert($('open-current').textContent===t('openCurrent')&&document.querySelector('#stats-cards').textContent.includes(t('totalWager')),'statistics and save picker translated: '+locale);}
   assert(document.querySelectorAll('#balance-chart [stroke-dasharray="7 5"]').length===1&&!!document.querySelector('[data-timeline="mean"]'),'only mean timeline displayed by default');
   document.querySelector('[data-timeline-toggle="best"]').click();document.querySelector('[data-timeline-toggle="worst"]').click();
   assert(document.querySelectorAll('#balance-chart [stroke-dasharray="7 5"]').length===3,'three checkboxes independently enable timelines');
@@ -216,8 +216,8 @@ CHECKS = r"""
   assert(document.querySelectorAll('#history-rows tr').length===5,'skip filter correct');
   await click('new-game',()=>state.balance===state.starting_balance&&!state.last_round);
   assert(document.getElementById('history-view').hidden,'new game returns to play');
-  assert(document.getElementById('save-picker').value===state.save_name&&!historyData,'new game selects its current save for subsequent statistics');
-  assert(document.getElementById('history-tab').disabled&&document.querySelectorAll('#recent-rounds .recent-round').length===0,'new game clears recent outcomes and locks statistics');
+  assert(historySource===null&&!historyData,'new game selects its current save for subsequent statistics');
+  assert(document.getElementById('open-current').disabled&&document.querySelectorAll('#recent-rounds .recent-round').length===0,'new game clears recent outcomes and locks statistics');
   assert(state.wheel_features.length===20,'new sessions retain twenty feature sectors');
   chipBets[0]=9007199254740993n*20n;updateWager();
   assert(document.getElementById('wager').textContent.includes('180,143,985,094,819,860'),'BigInt wager remains exact');
@@ -228,7 +228,7 @@ CHECKS = r"""
   try{await click('spin',()=>state.last_round?.sequence===1);}finally{animateWheel=realAnimation;}
   assert(document.getElementById('result').textContent.includes('BadBeat')&&document.getElementById('stage').children.length===0,'interrupted animation still reveals the locked round without a duplicate panel');
   assert(state.balance==='9390','interrupted animation does not charge twice or lose settlement');
-  await click('history-tab',()=>!!historyData);assert(historyData.name===state.save_name,'statistics opens the current new save after its first round');
+  showHistory();await click('open-current',()=>!!historyData);assert(historyData.name===state.save_name,'statistics opens the current new save after its first round');
   document.getElementById('back-play').click();
   for(let n=2;n<=13;n++){
     const response=await api('start_round','recent-'+n,bets(),n<=6);

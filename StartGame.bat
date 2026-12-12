@@ -13,7 +13,7 @@ if errorlevel 1 (
     ".venv\Scripts\python.exe" -m pip install -r requirements.txt
     if errorlevel 1 goto failed
 )
-echo Loading saves and achievements...
+echo Loading preferences and achievements...
 ".venv\Scripts\python.exe" -u -m lightning_storm %*
 if errorlevel 1 goto failed
 exit /b 0
