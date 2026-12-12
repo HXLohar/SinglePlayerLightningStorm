@@ -94,5 +94,10 @@
     "path": "lightning_storm/ui/assets/EvoLeaf.png",
     "source": "User attachment codex-clipboard-106a209d-f4fa-4795-ae89-b032c9c211f2.png, copied unchanged; overrides the earlier thumbs-down request"
   },
-  "updated_on": "2026-12-11"
+  "updated_on": "2026-12-12",
+  "user_background_asset": {
+    "path": "lightning_storm/ui/assets/rainbow.png",
+    "source": "User-provided rainbow.png, copied unchanged for the Ape Mode balance button background",
+    "sha256": "7e3fc435d304c11b5ae7d30240ccd1374995e5ae6254d91ef8f618714812d9f4"
+  }
 }

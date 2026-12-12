@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "checks": [
+    "nine negative digits fit the minimum width: zh-Hans",
+    "long balances expand naturally: zh-Hans",
+    "header fits minimum viewport: zh-Hans",
+    "nine negative digits fit the minimum width: zh-Hant",
+    "long balances expand naturally: zh-Hant",
+    "header fits minimum viewport: zh-Hant",
+    "nine negative digits fit the minimum width: en",
+    "long balances expand naturally: en",
+    "header fits minimum viewport: en",
+    "nine negative digits fit the minimum width: es",
+    "long balances expand naturally: es",
+    "header fits minimum viewport: es",
+    "rainbow background and gold border",
+    "white text, two-pixel black outline, stroke under fill",
+    "white text, two-pixel black outline, stroke under fill",
+    "provided texture loads locally"
+  ],
+  "checked_at_utc": "2026-12-12T06:09:48.940789+00:00",
+  "suite": "Balance button at minimum 1050 x 740 viewport, four locales, Windows EdgeChromium"
+}

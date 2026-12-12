@@ -128,3 +128,11 @@ body:has(#play-view:not([hidden])){overflow:hidden}#play-view{--play-height:calc
 #view-extreme-results{width:100%;margin-top:12px}
 
 .chart-legend .fixed-rtp{color:#a6a8ad}.chart-legend #rtp-value{font-size:13px;padding:5px 8px;max-width:110px}
+
+/* Reserve nine signed digits, then let the actual balance grow the same grid column. */
+#bankroll-button{display:inline-grid;grid-template-columns:max-content max-content;column-gap:6px;flex-shrink:0;min-width:max-content;font-size:27px}
+#bankroll-button::before{content:"-888,888,888";visibility:hidden;grid-area:1/1;font-weight:700;font-variant-numeric:tabular-nums}
+#bankroll-button strong{grid-area:1/1;font-size:inherit;text-align:right}#bankroll-button>span{grid-area:1/2}
+#bankroll-button.ape-active{background:url('assets/rainbow.png') center/100% 100% no-repeat;border-color:#ffd700}
+#bankroll-button.ape-active strong,#bankroll-button.ape-active>span{color:#fff;-webkit-text-fill-color:#fff;-webkit-text-stroke:2px #000;paint-order:stroke fill;font-weight:700}
+@media(max-width:1180px){#bankroll-button{font-size:24px}}
