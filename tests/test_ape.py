@@ -56,33 +56,37 @@ class ApeTests(unittest.TestCase):
         self.assertFalse(fresh['ape_mode'] or fresh['degenerate_mode'])
         self.assertEqual(fresh['balance_floor'],'0')
 
-    def test_shared_debt_wager_limit_is_checked_before_payout(self):
+    def test_degenerate_keeps_the_debt_wager_cap_but_ape_removes_it(self):
         for ape in (False,True):
             with self.subTest(ape=ape),Session(self.temp.name) as session:
                 session.enable_degenerate()
                 if ape:session.enable_ape()
                 session.validate_bet(10000)
-                with self.assertRaisesRegex(ValueError,'5000'):session.validate_bet(10001)
-                session.record_round('zero',Bets.from_numbers({1:1000},base_bet=10),ResolvedRound(WheelResult()))
-                with self.assertRaisesRegex(ValueError,'5000'):
-                    session.record_round('large-win',Bets.from_numbers({1:501},base_bet=10),ResolvedRound(WheelResult(1,'Fireball'),10000))
-                self.assertEqual(session.balance,0)
-                for i in range(6):session.record_round(f'debt-{i}',Bets.from_numbers({1:500},base_bet=10),ResolvedRound(WheelResult()))
-                self.assertEqual(session.balance,-30000)
-                if ape:
-                    session.record_round('unlimited',Bets.from_numbers({1:500},base_bet=10),ResolvedRound(WheelResult()))
-                    self.assertEqual(session.balance,-35000)
+                if ape:session.validate_bet(10001)
                 else:
+                    with self.assertRaisesRegex(ValueError,'5000'):session.validate_bet(10001)
+                session.record_round('zero',Bets.from_numbers({1:1000},base_bet=10),ResolvedRound(WheelResult()))
+                if ape:
+                    session.record_round('large-debt',Bets.from_numbers({1:10000},base_bet=10),ResolvedRound(WheelResult()))
+                    self.assertEqual(session.balance,-100000)
+                    win=session.record_round('large-win',Bets.from_numbers({1:501},base_bet=10),ResolvedRound(WheelResult(1,'Fireball'),10000))
+                    self.assertEqual(win['payout'],50100000)
+                else:
+                    with self.assertRaisesRegex(ValueError,'5000'):
+                        session.record_round('large-win',Bets.from_numbers({1:501},base_bet=10),ResolvedRound(WheelResult(1,'Fireball'),10000))
+                    self.assertEqual(session.balance,0)
+                    for i in range(6):session.record_round(f'debt-{i}',Bets.from_numbers({1:500},base_bet=10),ResolvedRound(WheelResult()))
+                    self.assertEqual(session.balance,-30000)
                     with self.assertRaisesRegex(ValueError,'balance'):session.validate_bet(10)
 
     def test_extreme_batch_keeps_all_rounds_and_is_idempotent(self):
         self.activate()
-        wager=asdict(Bets.from_numbers({1:500},base_bet=10))
+        wager=asdict(Bets.from_numbers({1:1000},base_bet=10))
         response=self.api.extreme_auto_spin('batch',wager,100)
         self.assertTrue(response['ok'],response)
         summary=response['summary']
-        self.assertEqual((summary['completed'],summary['total_bet'],summary['payout'],summary['net']),(100,500000,0,-500000))
-        self.assertEqual((summary['balance_before'],summary['balance_after']),(10000,-490000))
+        self.assertEqual((summary['completed'],summary['total_bet'],summary['payout'],summary['net']),(100,1000000,0,-1000000))
+        self.assertEqual((summary['balance_before'],summary['balance_after']),(10000,-990000))
         self.assertEqual((summary['first_sequence'],summary['last_sequence']),(1,100))
         self.assertEqual(sum(summary['outcomes'].values()),100)
         self.assertEqual(summary['outcomes']['Leaf'],100)
@@ -92,7 +96,7 @@ class ApeTests(unittest.TestCase):
         self.assertTrue(all(r['payload']['result']['details']['ape_mode'] for r in archive['rounds']))
         stats=summarize(archive)
         self.assertEqual((stats['rounds'],len(stats['balance_series'])),(100,101))
-        self.assertEqual(stats['ending_balance'],'-490000')
+        self.assertEqual(stats['ending_balance'],'-990000')
         self.assertEqual(self.api.extreme_auto_spin('batch',wager,100),response)
         self.assertEqual(self.model.draws,100)
         self.assertFalse(self.api.extreme_auto_spin('batch',self.bet,100)['ok'])
@@ -113,24 +117,41 @@ class ApeTests(unittest.TestCase):
             self.assertFalse(self.api.extreme_auto_spin('invalid',self.bet,rounds)['ok'])
         self.assertFalse(self.api.extreme_auto_spin('',self.bet,100)['ok'])
         self.assertFalse(self.api.extreme_auto_spin('empty',asdict(Bets()),100)['ok'])
-        self.assertFalse(self.api.extreme_auto_spin('too-big',asdict(Bets.from_numbers({1:501},base_bet=10)),100)['ok'])
+        self.assertFalse(self.api.extreme_auto_spin('too-big',asdict(Bets.from_numbers({1:1001},base_bet=10)),100)['ok'])
         self.assertEqual(self.model.draws,before)
 
-    def test_extreme_cost_cap_applies_even_when_the_balance_would_stay_positive(self):
-        self.activate()
-        wager=asdict(Bets.from_numbers({1:600},base_bet=10))
+    def test_extreme_cost_cap_is_10000_even_with_available_positive_funds(self):
+        self.activate();self.api.new_game();self.activate()
+        wager=asdict(Bets.from_numbers({1:1001},base_bet=10))
         response=self.api.extreme_auto_spin('too-large',wager,100)
-        self.assertFalse(response['ok'],response)
-        self.assertIn('XXXTreme wagers',response['error'])
-        self.assertEqual(self.api.get_state()['state']['balance'],'10000')
+        self.assertFalse(response['ok'])
+        self.assertIn('10000',response['error'])
+        self.assertEqual(self.api.get_state()['state']['balance'],'10250')
         self.assertEqual(self.model.draws,0)
-        chaser=asdict(Bets(base_bet=10,x_chaser=65))
+        chaser=asdict(Bets(base_bet=10,x_chaser=129))
         self.assertFalse(self.api.extreme_auto_spin('chaser-too-large',chaser,100)['ok'])
         self.assertEqual(self.model.draws,0)
         self.assertIsNone(self.api.get_extreme_progress('too-large')['progress'])
-        # Normal Ape rounds retain their separate rule for a nonnegative remainder.
-        self.assertTrue(self.api.start_round('normal-large',wager)['ok'])
-        self.api.reveal_wheel('normal-large');self.api.complete_round('normal-large')
+        for i in range(3):
+            request=f'normal-large-{i}'
+            self.assertTrue(self.api.start_round(request,wager)['ok'])
+            self.api.reveal_wheel(request);self.api.complete_round(request)
+        self.assertEqual(self.api.get_state()['state']['balance'],'-19780')
+
+    def test_chip_unlock_and_limits_are_enforced_before_drawing(self):
+        self.assertEqual(self.api.get_state()['state']['base_bets'],[10,50,250,1000])
+        active=self.activate()
+        self.assertEqual(active['base_bets'],[10,50,250,1000,10000])
+        self.assertEqual(active['bet_limits'],[100000]*20+[50000,30000])
+        for index in range(22):
+            counts=[0]*22;counts[index]=active['bet_limits'][index]//10+1
+            bets=asdict(Bets(10,counts[:20],counts[20],counts[21]))
+            reply=self.api.start_round(f'over-{index}',bets)
+            self.assertFalse(reply['ok'])
+            self.assertIn('Spot bet limit',reply['error'])
+        self.assertEqual(self.model.draws,0)
+        self.assertEqual(self.api.get_state()['state']['balance'],'10000')
+        self.assertNotIn(10000,self.api.new_game()['state']['base_bets'])
 
     def test_choice_bonuses_are_random_and_saved_with_full_boards(self):
         self.activate()

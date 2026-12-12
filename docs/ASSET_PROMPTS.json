@@ -88,6 +88,16 @@
       "transparent_background": true,
       "reference_generation_prompt": "Original compact lightning laboratory emblem: central bolt, storm cloud and partial gear ring; polished dimensional game icon, square, no text, transparent background.",
       "prompt": "Use case: precise-object-edit. Edit target: provided game emblem. Change the theme to deep navy and sapphire blue. Replace all emerald green cloud and enamel areas with deep navy, midnight blue and sapphire blue. Replace the mint-green tint of the central lightning bolt with icy blue-white light. Electric arcs stay cyan-blue. Gear frame becomes dark blue gunmetal with restrained silver-blue edges instead of bright gold. Preserve the strong silhouette, gear/cloud/lightning geometry, centered square composition, polished dimensional game-logo style and genuinely transparent background. No text or letters. The dominant theme color must be deep blue, not green."
+    },
+    {
+      "name": "chip-10000",
+      "path": "lightning_storm/ui/assets/chip-10000.png",
+      "tool": "built-in image_gen",
+      "transparent_background": true,
+      "reference_path": "lightning_storm/ui/assets/chip-1000.png",
+      "generated_on": "2026-12-12",
+      "prompt": "Use case: precise-object-edit. Asset type: transparent PNG casino chip for an existing offline desktop game. Edit the reference red 1000 chip to create a new 10K denomination. Preserve exactly the front-facing circular composition, polished dimensional gold rim, concentric gold rings, eight ivory rim inlays, four gold studs, soft realistic lighting, crisp silhouette, and overall material style. Replace the red enamel center and red outer enamel sectors with a vivid saturated horizontal rainbow spectrum (red, orange, yellow, green, cyan, blue, violet), smoothly blended glossy enamel, elegant rather than glittery. Replace the center text with the exact text '10K', very large, centered, ivory/gold embossed numerals and letter, easily readable at 64px. Exactly one chip, no additional text, no background, no outer cast shadow, no watermark. Keep the actual transparent alpha background and the same generous minimal padding as the reference.",
+      "sha256": "693acec1efe71543bec15ab67101e7b628b489e9530f010d49305ea8262c9100"
     }
   ],
   "user_asset": {

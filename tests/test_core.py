@@ -185,11 +185,44 @@ class CoreTests(unittest.TestCase):
 
     def test_large_balances_are_not_limited_by_sqlite_integer_width(self):
         result = ResolvedRound(WheelResult(1, 'StormBonus'), 20000)
-        for i in range(5):
-            units = self.session.balance//20
-            self.session.record_round(f'compound-{i}', Bets.from_numbers({1: units}), result)
-        self.assertGreater(self.session.balance, 2**63)
-        self.assertEqual(read_session(self.session.path)['session']['balance'], self.session.balance)
+        with Session(self.temp.name,achievement_stars=2**63-1) as session:
+            session.record_round('large-bankroll',Bets.from_numbers({1:5000}),result)
+            self.assertGreater(session.balance,2**63)
+            self.assertEqual(read_session(session.path)['session']['balance'],session.balance)
+
+    def test_each_spot_limit_uses_original_stake_not_chaser_fees(self):
+        for index in range(22):
+            limit=100000 if index<20 else 50000 if index==20 else 30000
+            counts=[0]*22;counts[index]=limit//10
+            allowed=Bets(10,counts[:20],counts[20],counts[21]);allowed.validate_limits()
+            counts[index]+=1
+            rejected=Bets(10,counts[:20],counts[20],counts[21])
+            with self.assertRaisesRegex(ValueError,f'Spot bet limit: {index+1} {limit}'):
+                rejected.validate_limits()
+            before=self.session.balance
+            with self.assertRaisesRegex(ValueError,'Spot bet limit'):
+                self.session.record_round(f'over-{index}',rejected,LEAF)
+            self.assertEqual(self.session.balance,before)
+        maximum=Bets(10,(10000,)*20,5000,3000)
+        maximum.validate_limits()
+        self.assertEqual(maximum.cost,2369000)
+        self.session.enable_degenerate();self.session.enable_ape()
+        win=ResolvedRound(WheelResult(1,'StormBonus',2),20000)
+        record=self.session.record_round('maximum-with-chasers',maximum,win)
+        self.assertEqual(record['effective_stake'],180000)
+        self.assertEqual(record['payout'],3600000000)
+
+    def test_legacy_overlimit_archive_stays_read_only(self):
+        from unittest.mock import patch
+        import hashlib
+        with Session(self.temp.name,achievement_stars=1000) as session:
+            with patch.object(Bets,'validate_limits',return_value=None):
+                session.record_round('legacy',Bets.from_numbers({1:10001},base_bet=10),LEAF)
+            path=session.path
+        before=hashlib.sha256(path.read_bytes()).hexdigest()
+        archive=read_session(path)
+        self.assertEqual(archive['rounds'][0]['total_bet'],100010)
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),before)
 
     def test_consecutive_skip_limit_then_paid_round_resets_streak(self):
         for i in range(5):

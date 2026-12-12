@@ -9,9 +9,10 @@ import sqlite3
 from threading import RLock
 from uuid import uuid4
 
-CHIP_VALUES = (10, 50, 250, 1000)
+CHIP_VALUES = (10, 50, 250, 1000, 10000)
 # Keep older ledger units readable; the UI offers CHIP_VALUES only.
-BASE_BETS = (10, 20, 40, 50, 60, 80, 100, 120, 160, 200, 240, 250, 280, 320, 360, 400, 500, 600, 800, 1000)
+BASE_BETS = (10, 20, 40, 50, 60, 80, 100, 120, 160, 200, 240, 250, 280, 320, 360, 400, 500, 600, 800, 1000, 10000)
+BET_LIMITS = (100000,)*20+(50000,30000)
 SYMBOL_COUNTS = {'Leaf': 19, 'BatteryCharger': 6, 'MonsterMash': 5,
                  'Fireball': 4, 'HotSpot': 4, 'StormBonus': 1}
 BONUS_CAPS = {'BatteryCharger': 10000, 'MonsterMash': 10000, 'Fireball': 10000,
@@ -70,6 +71,10 @@ class Bets:
         if wheel.boost > 1:
             units += self.x_chaser
         return units*self.base_bet
+
+    def validate_limits(self):
+        for index,(count,limit) in enumerate(zip((*self.numbers,self.storm_chaser,self.x_chaser),BET_LIMITS),1):
+            if count*self.base_bet>limit:raise ValueError(f'Spot bet limit: {index} {limit} PTS')
 
 
 @dataclass(frozen=True)
@@ -217,7 +222,7 @@ class Session:
             self._require_open()
             integer(cost,'bet cost',1)
             remaining=self.balance-cost
-            if self.degenerate_mode and remaining<0 and cost>5000:
+            if self.degenerate_mode and not self.ape_mode and remaining<0 and cost>5000:
                 raise ValueError('Debt wagers cannot exceed 5000 PTS')
             floor=self.balance_floor
             if floor is not None and remaining<floor:raise ValueError('Insufficient balance')
@@ -261,6 +266,7 @@ class Session:
                     raise ValueError('Skip limit reached')
                 cost, effective, payout = 0, 0, 0
             else:
+                bets.validate_limits()
                 cost = bets.cost
                 if cost <= 0:
                     raise ValueError('A paid round requires a positive bet')

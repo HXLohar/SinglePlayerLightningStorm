@@ -8,7 +8,7 @@ import sqlite3
 from threading import RLock
 from time import monotonic, sleep
 
-from .core import CHIP_VALUES, Bets, ResolvedRound, Session, canonical, integer, read_session
+from .core import BET_LIMITS, CHIP_VALUES, Bets, ResolvedRound, Session, canonical, integer, read_session
 from .model import ApproximateModel
 from .statistics import round_preview, summarize
 from .bonuses import symbol_layout
@@ -123,7 +123,8 @@ class GameAPI:
                           'save_name': self._session.path.name if self._session else None,
                           'save_temporary':bool(self._session and self._session.temporary),
                           'can_skip': bool(self._session and not pending and self._session.can_skip()),
-                          'base_bets': CHIP_VALUES, 'last_round': self._last,
+                          'base_bets': CHIP_VALUES if self._session and self._session.ape_mode else CHIP_VALUES[:-1],
+                          'bet_limits':BET_LIMITS, 'last_round': self._last,
                           'wheel_features': self._features,
                           'wheel_numbers': self._numbers,
                           'model_rtp':getattr(self._model,'rtp_calibration',{}).get('analytic'),
@@ -196,7 +197,8 @@ class GameAPI:
             if previous['signature']!=signature:raise ValueError('Batch ID already used')
             return {**self._state(),'summary':previous['summary']}
         if self._pending:raise ValueError('Please finish the current round before starting a batch')
-        if bets.cost>5000:raise ValueError('XXXTreme wagers cannot exceed 5000 PTS')
+        bets.validate_limits()
+        if bets.cost>10000:raise ValueError('XXXTreme wagers cannot exceed 10000 PTS')
         self._session.validate_bet(bets.cost)
         summary={'requested':rounds,'completed':0,'balance_before':self._session.balance,
                  'total_bet':0,'payout':0,'outcomes':{name:0 for name in ('Leaf','BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus')},
@@ -270,7 +272,9 @@ class GameAPI:
         if skipped:
             if not self._session.can_skip():
                 raise ValueError('已達跳過上限：連續 5 回合或任意 20 回合內 10 次。')
-        else:self._session.validate_bet(bets.cost)
+        else:
+            bets.validate_limits()
+            self._session.validate_bet(bets.cost)
         wheel, bonus, assignments = self._model.draw()
         self._features = tuple(getattr(self._model,'symbols',self._features))
         self._numbers = tuple(getattr(self._model,'number_order',range(1,21)))
