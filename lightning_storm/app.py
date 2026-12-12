@@ -224,8 +224,8 @@ class GameAPI:
                 top.append({'sequence':record['sequence'],'number':wheel['number'],
                             'multiplier':result['multiplier'],'boost':wheel['boost'],
                             'mean':result['details']['final_summary']['mean'] if wheel['bonus'] in ('HotSpot','StormBonus') else None})
-                top.sort(key=lambda row:(-row['multiplier'],row['sequence']))
-                del top[3:]
+                top.sort(key=lambda row:(-row['multiplier'],-row['boost'],-row['sequence']))
+                del top[5:]
             if summary['first_sequence'] is None:summary['first_sequence']=record['sequence']
             summary['last_sequence']=record['sequence']
             self._extreme_progress={'id':request_id,'completed':summary['completed'],'requested':rounds}

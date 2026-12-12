@@ -183,12 +183,12 @@ class ApeTests(unittest.TestCase):
         self.api.new_game()
         self.assertIsNone(self.api.get_extreme_progress('progress')['progress'])
 
-    def test_top_three_use_final_multiplier_with_the_original_boost_and_mean(self):
+    def test_top_five_rank_final_multiplier_then_boost_then_latest_round(self):
         from lightning_storm.bonuses import BonusResult
         self.activate()
         draws=[]
         for name in ('BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus'):
-            for boost,options in [(2,(15,)),(50,(9,)),(5,(22,)),(10,(22,)),(1,(30,))]:
+            for boost,options in [(2,(15,)),(50,(9,)),(5,(22,)),(10,(22,)),(1,(30,)),(10,(22,)),(1,(30,))]:
                 if name in ('HotSpot','StormBonus'):options=(options[0],options[0]+10,options[0]+20)
                 draws.append(BonusResult(name,boost,options,(),{}))
         original=self.model.draw
@@ -201,14 +201,15 @@ class ApeTests(unittest.TestCase):
         records=read_session(self.api._session.path)['rounds']
         for name,top in response['summary']['top_results'].items():
             candidates=[r for r in records if r['payload']['result']['wheel']['bonus']==name]
-            expected=sorted(candidates,key=lambda r:(-r['payload']['result']['multiplier'],r['sequence']))[:3]
+            expected=sorted(candidates,key=lambda r:(-r['payload']['result']['multiplier'],-r['payload']['result']['wheel']['boost'],-r['sequence']))[:5]
             self.assertEqual([r['sequence'] for r in top],[r['sequence'] for r in expected])
             for result,record in zip(top,expected):
                 original=record['payload']['result']
                 self.assertEqual((result['boost'],result['number'],result['multiplier']),(original['wheel']['boost'],original['wheel']['number'],original['multiplier']))
                 self.assertEqual(result['mean'],original['details']['final_summary']['mean'] if name in ('HotSpot','StormBonus') else None)
-        # Final multiplier wins over the larger wheel boost; ties keep their original order.
-        self.assertEqual([r['boost'] for r in response['summary']['top_results']['Fireball']],[1,5,10])
+        # Final multiplier wins first; tied boosts prefer the later occurrence.
+        self.assertEqual([r['boost'] for r in response['summary']['top_results']['Fireball']],[1,1,10,10,5])
+        self.assertEqual([r['sequence'] for r in response['summary']['top_results']['Fireball']],[21,19,20,18,17])
         self.assertEqual(self.api.extreme_auto_spin('top',self.bet,100)['summary'],response['summary'])
 
     def test_partial_and_leaf_only_batches_do_not_invent_top_results(self):
