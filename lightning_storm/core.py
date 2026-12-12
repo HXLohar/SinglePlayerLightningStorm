@@ -282,7 +282,7 @@ class Session:
                 self._db.execute('INSERT INTO rounds (request_id,settled_at,skipped,total_bet,effective_stake,payout,balance_before,balance_after,payload) VALUES (?,?,?,?,?,?,?,?,?)',
                                  (request_id, datetime.now().astimezone().isoformat(), int(skipped), str(cost), str(effective), str(payout), str(before), str(after), payload))
                 self._db.execute('UPDATE session SET balance=?', (str(after),))
-                self._db.execute('UPDATE session SET temporary=0 WHERE ? OR (SELECT COUNT(*) FROM rounds)>=10',(after>=2*self.starting_balance,))
+                self._db.execute('UPDATE session SET temporary=0 WHERE temporary=1 AND (? OR EXISTS(SELECT 1 FROM rounds LIMIT 1 OFFSET 9))',(after>=2*self.starting_balance,))
             return record_dict(self._db.execute('SELECT * FROM rounds WHERE request_id=?', (request_id,)).fetchone())
 
     def close(self, *, discard_temporary=True):

@@ -189,8 +189,8 @@ class GameAPI:
             raise ValueError('XXXTreme Auto Spin requires Ape Mode')
         if not isinstance(request_id,str) or not 1<=len(request_id)<=96:
             raise ValueError('Invalid batch request')
-        integer(rounds,'batch rounds',100,2000)
-        if rounds not in (100,250,500,1000,2000):raise ValueError('Invalid batch rounds')
+        integer(rounds,'batch rounds',100,1000000)
+        if rounds not in (100,250,500,1000,2000,100000,1000000):raise ValueError('Invalid batch rounds')
         bets=parse_bets(payload)
         signature=canonical({'bets':asdict(bets),'rounds':rounds})
         previous=self._extreme_requests.get(request_id)
@@ -206,7 +206,7 @@ class GameAPI:
                  'top_results':{name:[] for name in ('BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus')},
                  'stopped_reason':None,'first_sequence':None,'last_sequence':None}
         self._extreme_progress={'id':request_id,'completed':0,'requested':rounds}
-        started=monotonic()
+        started=monotonic() if rounds<=2000 else None
         for index in range(rounds):
             try:
                 self._start_round(f'extreme:{request_id}:{index}',payload)
@@ -219,6 +219,8 @@ class GameAPI:
                 summary['stopped_reason']=str(exc)
                 break
             record=self._last
+            # Batch retries use the batch summary; individual records remain in SQLite.
+            self._requests.pop(p['id'],None)
             summary['completed']+=1
             summary['total_bet']+=record['total_bet']
             summary['payout']+=record['payout']
@@ -234,8 +236,9 @@ class GameAPI:
                 del top[5:]
             if summary['first_sequence'] is None:summary['first_sequence']=record['sequence']
             summary['last_sequence']=record['sequence']
-            remaining=started+summary['completed']/50-monotonic()
-            if remaining>0:sleep(remaining)
+            if started is not None:
+                remaining=started+summary['completed']/50-monotonic()
+                if remaining>0:sleep(remaining)
             self._extreme_progress={'id':request_id,'completed':summary['completed'],'requested':rounds}
         summary['balance_after']=self._session.balance
         summary['net']=summary['payout']-summary['total_bet']

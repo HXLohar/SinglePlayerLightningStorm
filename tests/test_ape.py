@@ -113,7 +113,7 @@ class ApeTests(unittest.TestCase):
             self.assertAlmostEqual(self.elapsed-started,rounds/50)
         self.assertEqual(self.api.get_state()['state']['completed_rounds'],3850)
         before=self.model.draws
-        for rounds in (10,99,101,2001,True,'100'):
+        for rounds in (10,99,101,2001,99999,100001,999999,1000001,True,'100'):
             self.assertFalse(self.api.extreme_auto_spin('invalid',self.bet,rounds)['ok'])
         self.assertFalse(self.api.extreme_auto_spin('',self.bet,100)['ok'])
         self.assertFalse(self.api.extreme_auto_spin('empty',asdict(Bets()),100)['ok'])
@@ -205,6 +205,57 @@ class ApeTests(unittest.TestCase):
                     self.assertTrue(all(abs(value-.013)<.000001 for value in self.waits))
                 else:self.assertEqual(self.waits,[])
                 self.assertEqual(self.api.get_extreme_progress(str(work))['progress']['completed'],100)
+
+    def test_stupid_batches_save_partial_results_without_any_pacing(self):
+        original=self.model.draw
+        for rounds in (100000,1000000):
+            with self.subTest(rounds=rounds):
+                self.api.new_game();self.activate();self.elapsed=0;self.waits.clear()
+                balance=self.api._session.balance
+                first=self.model.draws
+                def draw():
+                    if self.model.draws-first==17:raise ValueError('Stop fixture')
+                    return original()
+                self.model.draw=draw
+                response=self.api.extreme_auto_spin(str(rounds),self.bet,rounds)
+                self.assertTrue(response['ok'],response)
+                summary=response['summary']
+                self.assertEqual((summary['requested'],summary['completed'],summary['total_bet'],summary['net']),(rounds,17,170,-170))
+                self.assertEqual(summary['stopped_reason'],'Stop fixture')
+                self.assertEqual(self.waits,[])
+                self.assertEqual(self.elapsed,0)
+                self.assertEqual(len(self.api._requests),0)
+                self.assertEqual(self.api.get_extreme_progress(str(rounds))['progress']['completed'],17)
+                archive=read_session(self.api._session.path)
+                self.assertEqual(len(archive['rounds']),17)
+                self.assertEqual(archive['rounds'][-1]['balance_after'],balance-170)
+                self.assertEqual(self.api.extreme_auto_spin(str(rounds),self.bet,rounds),response)
+                self.assertEqual(self.model.draws-first,17)
+
+    def test_stupid_batch_loop_completes_both_counts_with_bounded_cache(self):
+        self.activate()
+        self.api.start_round('ordinary',self.bet);self.api.reveal_wheel('ordinary');self.api.complete_round('ordinary')
+        template=self.api._last
+        def start(request_id,payload):
+            self.api._requests[request_id]={'signature':'fixture'}
+            self.assertLessEqual(len(self.api._requests),2)
+            self.api._pending={'id':request_id,'fallback_choice':None,'bonus':None}
+        def finish(choice):
+            self.api._last={**template,'sequence':self.api._last['sequence']+1}
+            self.api._pending=None
+        with patch.object(self.api,'_start_round',new=start),patch.object(self.api,'_finish',new=finish):
+            for rounds in (100000,1000000):
+                first=self.api._last['sequence']+1
+                response=self.api.extreme_auto_spin(f'loop-{rounds}',self.bet,rounds)
+                self.assertTrue(response['ok'],response)
+                summary=response['summary']
+                self.assertEqual((summary['completed'],summary['first_sequence'],summary['last_sequence']),(rounds,first,first+rounds-1))
+                self.assertEqual((summary['total_bet'],summary['net']),(rounds*10,-rounds*10))
+                self.assertIsNone(summary['stopped_reason'])
+                self.assertEqual(summary['outcomes']['Leaf'],rounds)
+                self.assertEqual(self.api.get_extreme_progress(f'loop-{rounds}')['progress']['completed'],rounds)
+                self.assertEqual(set(self.api._requests),{'ordinary'})
+        self.assertEqual(self.waits,[])
 
     def test_progress_is_live_while_the_batch_owns_the_game_lock(self):
         from concurrent.futures import ThreadPoolExecutor

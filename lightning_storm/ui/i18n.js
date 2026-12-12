@@ -17,6 +17,7 @@ const messages={
   apePrompt:["激活猩猩模式？可无限负债，不受负债回合总费用上限限制；各位置下注上限仍适用。解锁彩虹 10K 筹码和超极限自动旋转，但无法解锁任何成就。新游戏恢复普通模式。", "啟用猩猩模式？可無限負債，不受負債回合總費用上限限制；各位置下注上限仍適用。解鎖彩虹 10K 籌碼和超極限自動旋轉，但無法解鎖任何成就。新遊戲恢復普通模式。", "Activate Ape Mode? Debt and round costs have no debt-based cap; per-spot bet limits still apply. Unlocks the rainbow 10K chip and XXXTreme Auto Spin, but disables achievements. New games start in normal mode.", "¿Activar Ape Mode? La deuda y el coste por ronda no tienen un límite por deuda; siguen vigentes los límites por casilla. Desbloquea la ficha arcoíris de 10K y XXXTreme Auto Spin, pero desactiva los logros. Las partidas nuevas comienzan en modo normal."],
   extremeAuto:["超极限自动旋转", "超極限自動旋轉", "XXXTreme Auto Spin", "XXXTreme Auto Spin"],
   extremeCount:["{count} 回合 · {seconds}秒", "{count} 回合 · {seconds}秒", "{count} rounds · {seconds}s", "{count} rondas · {seconds}s"],
+  extremeStupidCount:['{count} 回合 · 愚蠢','{count} 回合 · 愚蠢','{count} rounds · Stupid','{count} rondas · Estúpido'],
   batchCompleted:["已完成 {count} / {total} 回合", "已完成 {count} / {total} 回合", "Completed {count} / {total} rounds", "Completadas {count} / {total} rondas"],
   debtWagerLimit:["扣款后余额为负时，回合总成本不能超过 5,000 PTS。", "扣款後餘額為負時，回合總成本不能超過 5,000 PTS。", "A wager leaving a negative balance cannot cost more than 5,000 PTS.", "Una apuesta que deje el saldo en negativo no puede costar más de 5,000 PTS."],
 

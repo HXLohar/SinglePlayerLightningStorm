@@ -155,3 +155,5 @@ body:has(#play-view:not([hidden])){overflow:hidden}#play-view{--play-height:calc
 .missed-tag{position:absolute;right:5px;bottom:3px;border:1px solid #a84a57;border-radius:4px;padding:1px 4px;background:#35151d;color:#ff677c;font-size:9px;line-height:12px;font-weight:600;font-style:normal;white-space:nowrap}.arena-top .recent-entry>.recent-round{height:156px;min-height:156px}.arena-top .recent-missed{right:2px;bottom:4px;font-size:8px;line-height:10px;padding:1px 2px}.arena-top .has-missed .recent-number{bottom:22px}
 
 .chart-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;max-width:75%;min-width:0}.chart-actions .chart-hover{max-width:100%}#chart-reset{flex-shrink:0;white-space:nowrap}#balance-chart svg{cursor:crosshair;user-select:none;touch-action:none}
+
+#extreme-round-options .extreme-stupid{border-color:#c88c39;background:#382917;color:#ffdb85}

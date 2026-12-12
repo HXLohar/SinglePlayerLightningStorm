@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "checks": [
+    "seven batch sizes fit without scrolling in zh-Hans {\"top\":89.625,\"bottom\":613.7083740234375,\"height\":703,\"scroll\":523,\"client\":523}",
+    "all seven batch sizes shown in zh-Hans",
+    "special count has localized Stupid label and no duration: zh-Hans 100000",
+    "special count has localized Stupid label and no duration: zh-Hans 1000000",
+    "seven batch sizes fit without scrolling in zh-Hant {\"top\":89.625,\"bottom\":613.7083740234375,\"height\":703,\"scroll\":523,\"client\":523}",
+    "all seven batch sizes shown in zh-Hant",
+    "special count has localized Stupid label and no duration: zh-Hant 100000",
+    "special count has localized Stupid label and no duration: zh-Hant 1000000",
+    "seven batch sizes fit without scrolling in en {\"top\":78.95833587646484,\"bottom\":624.3750228881836,\"height\":703,\"scroll\":544,\"client\":544}",
+    "all seven batch sizes shown in en",
+    "special count has localized Stupid label and no duration: en 100000",
+    "special count has localized Stupid label and no duration: en 1000000",
+    "seven batch sizes fit without scrolling in es {\"top\":68.29167175292969,\"bottom\":635.0416717529297,\"height\":703,\"scroll\":565,\"client\":565}",
+    "all seven batch sizes shown in es",
+    "special count has localized Stupid label and no duration: es 100000",
+    "special count has localized Stupid label and no duration: es 1000000",
+    "result waits for a manual click: 100000",
+    "actual partial progress and requested count are shown: 100000",
+    "completed fixture rounds are included in the session: 100000",
+    "summary retains the requested size and actual round range: 100000",
+    "existing Top5 results remain available: 100000",
+    "result waits for a manual click: 1000000",
+    "actual partial progress and requested count are shown: 1000000",
+    "completed fixture rounds are included in the session: 1000000",
+    "summary retains the requested size and actual round range: 1000000",
+    "existing Top5 results remain available: 1000000"
+  ],
+  "checked_at_utc": "2026-12-12T10:13:16.025622+00:00",
+  "suite": "Four-locale seven-size menu, unpaced 100K/1M partial fixture batches, manual results and existing Top5 summary; EdgeChromium 1050 x 740. Full 1M persisted gameplay not run."
+}
