@@ -3,6 +3,8 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  hitsCount:['命中 {count} 次','命中 {count} 次','{count} hits','{count} aciertos'],
+  roundRange:['回合 #{first}–#{last}','回合 #{first}–#{last}','Rounds #{first}–#{last}','Rondas #{first}–#{last}'],
   spotBetLimit:['{name} 的下注上限为 {limit} PTS。','{name} 的下注上限為 {limit} PTS。','The bet limit for {name} is {limit} PTS.','El límite de apuesta para {name} es {limit} PTS.'],
   betLimitsHelp:['号码每点上限 100,000；风暴追逐者 50,000；倍率追逐者 30,000 PTS。','號碼每點上限 100,000；風暴追逐者 50,000；倍率追逐者 30,000 PTS。','Bet limits: 100,000 per number, 50,000 for Storm Chaser, 30,000 PTS for X Chaser.','Límites: 100,000 por número, 50,000 para Cazador de tormentas y 30,000 PTS para Cazador X.'],
   fixedRtpNote:['指定 RTP 线按每局总费用 × 指定百分比计算派彩，跳过回合不变。','指定 RTP 線按每局總費用 × 指定百分比計算派彩，跳過回合不變。','The fixed RTP line pays total round cost × the selected percentage each round; skipped rounds stay unchanged.','La línea de RTP fijo paga el coste total de cada ronda × el porcentaje elegido; las rondas saltadas no cambian el saldo.'],
@@ -163,9 +165,9 @@ const messages={
   doublesRevealed:['×2 区域已揭示 · 全部为最终倍率','×2 區域已揭示 · 全部為最終倍率','×2 area revealed · All values are final','Zona ×2 revelada · Todos los valores son finales'],
   observing:['观察回合 · 未选择','觀察回合 · 未選擇','Observer round · No selection','Ronda de observación · Sin selección'],
   selectedStrike:['已选择闪电 {number}','已選擇閃電 {number}','Selected lightning {number}','Rayo {number} seleccionado'],
-  notPlaying:['未参与','未參與','Not participating','Sin participar'],
+  notPlaying:['未参与','未參與','MISSED','MISSED'],
   youWon:['您得到 {amount} PTS','您得到 {amount} PTS','You won {amount} PTS','Has ganado {amount} PTS'],
-  youDidNotPlay:['您未参与','您未參與','You did not participate','No has participado'],
+  youDidNotPlay:['您未参与','您未參與','MISSED','MISSED'],
   presenting:['演出中…','演出中…','Sequence in progress…','Secuencia en curso…'],
   batteryWheel:['八格转盘：两格绿色、六格红色','八格轉盤：兩格綠色、六格紅色','Eight sectors: two green, six red','Ocho sectores: dos verdes y seis rojos'],
   closeBonus:['关闭 Bonus','關閉 Bonus','Close bonus','Cerrar bonificación'],

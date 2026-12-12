@@ -258,10 +258,27 @@ class ApeTests(unittest.TestCase):
                 original=record['payload']['result']
                 self.assertEqual((result['boost'],result['number'],result['multiplier']),(original['wheel']['boost'],original['wheel']['number'],original['multiplier']))
                 self.assertEqual(result['mean'],original['details']['final_summary']['mean'] if name in ('HotSpot','StormBonus') else None)
+                self.assertEqual(result['participated'],record['effective_stake']>0)
         # Final multiplier wins first; tied boosts prefer the later occurrence.
         self.assertEqual([r['boost'] for r in response['summary']['top_results']['Fireball']],[1,1,10,10,5])
         self.assertEqual([r['sequence'] for r in response['summary']['top_results']['Fireball']],[21,19,20,18,17])
         self.assertEqual(self.api.extreme_auto_spin('top',self.bet,100)['summary'],response['summary'])
+
+    def test_top_five_participation_uses_chaser_effective_stakes_and_batch_round_range(self):
+        from lightning_storm.bonuses import BonusResult
+        self.activate()
+        wager=asdict(Bets(base_bet=10,x_chaser=1))
+        for index,boost in enumerate((1,2)):
+            self.model.bonus=BonusResult('MonsterMash',boost,(100,),(),{})
+            result=self.api.extreme_auto_spin(f'coverage-{boost}',wager,100)
+            self.assertTrue(result['ok'],result)
+            summary=result['summary']
+            self.assertEqual((summary['first_sequence'],summary['last_sequence']),(index*100+1,(index+1)*100))
+            self.assertEqual(summary['outcomes']['MonsterMash'],100)
+            self.assertTrue(all(row['participated']==(boost>1) for row in summary['top_results']['MonsterMash']))
+            records=read_session(self.api._session.path)['rounds'][-100:]
+            self.assertTrue(all(row['effective_stake']==(10 if boost>1 else 0) for row in records))
+            self.assertTrue(all(row['participated']==(boost>1) for row in result['state']['recent_rounds']))
 
     def test_partial_and_leaf_only_batches_do_not_invent_top_results(self):
         self.activate()

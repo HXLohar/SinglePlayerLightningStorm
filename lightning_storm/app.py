@@ -227,6 +227,7 @@ class GameAPI:
                 top=summary['top_results'][wheel['bonus']]
                 top.append({'sequence':record['sequence'],'number':wheel['number'],
                             'multiplier':result['multiplier'],'boost':wheel['boost'],
+                            'participated':record['effective_stake']>0,
                             'mean':result['details']['final_summary']['mean'] if wheel['bonus'] in ('HotSpot','StormBonus') else None})
                 top.sort(key=lambda row:(-row['multiplier'],-row['boost'],-row['sequence']))
                 del top[5:]

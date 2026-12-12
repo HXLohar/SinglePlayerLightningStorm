@@ -173,7 +173,7 @@ CHECKS = r"""
   await click('spin',()=>state.last_round?.sequence===6);
   assert(document.getElementById('result').textContent.includes('BadBeat')&&!!document.querySelector('#result img[src="assets/EvoLeaf.png"]')&&document.getElementById('stage').children.length===0,'Leaf result shown once in the right panel');
   assert(document.querySelectorAll('#recent-rounds .recent-round').length===6,'recent history includes completed rounds');
-  assert(document.querySelector('#recent-rounds .recent-status').textContent===''&&document.querySelector('#recent-rounds .recent-multiplier').textContent==='','Leaf shows neither a multiplier nor a nonparticipation label');
+  assert(!document.querySelector('#recent-rounds .recent-entry:first-child .recent-missed')&&document.querySelector('#recent-rounds .recent-multiplier').textContent==='','Leaf shows neither a multiplier nor a nonparticipation label');
   assert(getComputedStyle(document.querySelector('#recent-rounds .recent-round')).backgroundColor==='rgb(61, 66, 72)','Evo Leaf recent card has a gray background');
   const balance=state.balance;
   for(let n=7;n<=11;n++)await click('skip',()=>state.last_round?.sequence===n);
