@@ -6,6 +6,7 @@ from datetime import datetime
 import json
 from pathlib import Path
 import sqlite3
+import zlib
 from threading import RLock
 from uuid import uuid4
 
@@ -130,8 +131,59 @@ CREATE TABLE rounds (
     balance_before TEXT NOT NULL, balance_after TEXT NOT NULL,
     payload TEXT NOT NULL
 );
-PRAGMA user_version=1;
+CREATE TABLE blocks(first INTEGER PRIMARY KEY, data BLOB NOT NULL);
+PRAGMA user_version=2;
 '''
+
+
+BLOCK_SIZE = 100
+
+
+def compact_payload(payload):
+    result = json.loads(payload)['result']
+    wheel = result['wheel']
+    options = result['details'].get('options') if wheel['bonus'] in ('HotSpot','StormBonus') else None
+    stats = [min(options), max(options), sum(options), len(options)] if options else None
+    return canonical([wheel['number'], wheel['bonus'], wheel['boost'], result['multiplier'], stats])
+
+
+def pack_block(db, last):
+    first = last - BLOCK_SIZE + 1
+    rows = db.execute('SELECT sequence,payload FROM rounds WHERE sequence BETWEEN ? AND ? ORDER BY sequence',
+                      (first,last)).fetchall()
+    if len(rows) != BLOCK_SIZE:
+        raise ValueError('Incomplete block')
+    data = zlib.compress(canonical([row[1] for row in rows]).encode(), 6)
+    db.execute('INSERT INTO blocks VALUES (?,?)', (first,data))
+    db.executemany('UPDATE rounds SET payload=? WHERE sequence=?',
+                   ((compact_payload(payload),seq) for seq,payload in rows))
+
+
+def full_rows(db, rows):
+    cached = None
+    for row in rows:
+        if row['payload'].startswith('['):
+            first = (row['sequence']-1)//BLOCK_SIZE*BLOCK_SIZE+1
+            if first != cached:
+                block = db.execute('SELECT data FROM blocks WHERE first=?',(first,)).fetchone()
+                if not block:
+                    raise ValueError('Missing round block')
+                try:
+                    payloads = json.loads(zlib.decompress(block[0]))
+                except zlib.error as exc:
+                    raise ValueError('Damaged round block') from exc
+                if len(payloads)!=BLOCK_SIZE:
+                    raise ValueError('Incomplete round block')
+                cached = first
+            row = dict(row, payload=payloads[row['sequence']-first])
+        yield row
+
+
+def read_round(path, sequence):
+    with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        rows = db.execute('SELECT * FROM rounds WHERE sequence=?',(sequence,))
+        return next((record_dict(row) for row in full_rows(db,rows)),None)
 
 
 def record_dict(row):
@@ -258,6 +310,7 @@ class Session:
             self._require_open()
             previous = self._db.execute('SELECT * FROM rounds WHERE request_id=?', (request_id,)).fetchone()
             if previous:
+                previous = next(full_rows(self._db,[previous]))
                 if previous['payload'] != payload:
                     raise ValueError('Request ID already used with different round data')
                 return record_dict(previous)
@@ -279,11 +332,14 @@ class Session:
             after = before-cost+payout
             # No monetary cap: only the final bonus multiplier has a game-specific cap.
             with self._db:
-                self._db.execute('INSERT INTO rounds (request_id,settled_at,skipped,total_bet,effective_stake,payout,balance_before,balance_after,payload) VALUES (?,?,?,?,?,?,?,?,?)',
+                cursor = self._db.execute('INSERT INTO rounds (request_id,settled_at,skipped,total_bet,effective_stake,payout,balance_before,balance_after,payload) VALUES (?,?,?,?,?,?,?,?,?)',
                                  (request_id, datetime.now().astimezone().isoformat(), int(skipped), str(cost), str(effective), str(payout), str(before), str(after), payload))
+                if cursor.lastrowid % BLOCK_SIZE == 0:
+                    pack_block(self._db,cursor.lastrowid)
                 self._db.execute('UPDATE session SET balance=?', (str(after),))
                 self._db.execute('UPDATE session SET temporary=0 WHERE temporary=1 AND (? OR EXISTS(SELECT 1 FROM rounds LIMIT 1 OFFSET 9))',(after>=2*self.starting_balance,))
-            return record_dict(self._db.execute('SELECT * FROM rounds WHERE request_id=?', (request_id,)).fetchone())
+            row = self._db.execute('SELECT * FROM rounds WHERE sequence=?',(cursor.lastrowid,)).fetchone()
+            return record_dict(dict(row,payload=payload))
 
     def close(self, *, discard_temporary=True):
         with self._lock:
@@ -309,7 +365,7 @@ def read_session(path, *, metadata_only=False, achievements_only=False):
     uri = Path(path).resolve().as_uri()+'?mode=ro'
     with closing(sqlite3.connect(uri, uri=True)) as db:
         db.row_factory = sqlite3.Row
-        if db.execute('PRAGMA user_version').fetchone()[0] != 1:
+        if db.execute('PRAGMA user_version').fetchone()[0] not in (1,2):
             raise ValueError('Unsupported save version')
         session = dict(db.execute('SELECT * FROM session').fetchone())
         session['balance_floor'] = int(session.get('balance_floor', 0))
@@ -322,10 +378,10 @@ def read_session(path, *, metadata_only=False, achievements_only=False):
         for name in ('starting_balance', 'balance'):
             session[name] = int(session[name])
         if metadata_only:
-            return {'session': session, 'count': db.execute('SELECT COUNT(*) FROM rounds').fetchone()[0]}
+            return {'session': session, 'version':db.execute('PRAGMA user_version').fetchone()[0], 'count': db.execute('SELECT COUNT(*) FROM rounds').fetchone()[0]}
         records = []
         truncated = False
-        for row in db.execute('SELECT * FROM rounds ORDER BY sequence'):
+        for row in full_rows(db,db.execute('SELECT * FROM rounds ORDER BY sequence')):
             record = record_dict(row)
             # Ape mode lasts until the end of the save and cannot unlock achievements.
             if achievements_only and session['ape_mode'] and record['payload']['result']['details'].get('ape_mode'):

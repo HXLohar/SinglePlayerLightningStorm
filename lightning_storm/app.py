@@ -5,12 +5,14 @@ from pathlib import Path
 from random import Random
 import json
 import sqlite3
+import zlib
 from threading import Event, RLock
 from time import monotonic, sleep
 
-from .core import BET_LIMITS, CHIP_VALUES, Bets, ResolvedRound, Session, canonical, integer, read_session
+from .core import BET_LIMITS, CHIP_VALUES, Bets, ResolvedRound, Session, canonical, integer, read_round, read_session
 from .model import ApproximateModel
-from .statistics import round_preview, summarize
+from .statistics import round_preview
+from .history import History
 from .bonuses import symbol_layout
 from .achievements import Achievements
 
@@ -81,6 +83,7 @@ class GameAPI:
         self._achievements = Achievements(self._directory)
         self._achievement_events = []
         self._picked_save = None
+        self._history = None
         self._achievement_rounds = []
 
     def _state(self):
@@ -155,6 +158,7 @@ class GameAPI:
         self._session = Session(self._directory, model_version=self._model.version,temporary=True,
                                 achievement_stars=stars)
         self._picked_save = None
+        self._history = None
         self._last, self._requests = None, {}
         self._extreme_requests = {}
         self._extreme_progress = None
@@ -435,19 +439,32 @@ class GameAPI:
         integer(page,'頁碼',0)
         if kind not in ('all','paid','skipped') or bonus not in ('all','Leaf','BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus'):
             raise ValueError('無效的篩選條件。')
-        archive = read_session(self._archive_path(name))
-        filtered = [r for r in reversed(archive['rounds'])
-                    if (kind == 'all' or r['skipped'] == (kind == 'skipped'))
-                    and (bonus == 'all' or (r['payload']['result']['wheel']['bonus'] or 'Leaf') == bonus)]
-        return {'summary':summarize(archive), 'session':archive['session'], 'name':self._archive_path(name).name,
-                'records':[round_preview(r) for r in filtered[page*20:(page+1)*20]],
-                'page':page, 'pages':max(1,(len(filtered)+19)//20), 'filtered_rounds':len(filtered)}
+        path = self._archive_path(name)
+        stat = path.stat()
+        key = (path,stat.st_size,stat.st_mtime_ns,self._last['sequence'] if self._session and self._session.path==path and self._last else 0)
+        if self._history is None or self._history_key!=key:
+            self._history = History(path)
+            self._history_key = key
+        return self._history.page(page,kind,bonus)
+
+    @bridge
+    def compress_copy(self):
+        from .compress import compress_save
+        if not self._picked_save or not self._history or self._picked_save!=self._history.path:
+            raise ValueError('Open a save first')
+        return {'path':str(compress_save(self._picked_save))}
+
+    @bridge
+    def chart_chunk(self,index):
+        if not self._history:
+            raise ValueError('Open a save first')
+        integer(index,'chart chunk',0,len(self._history.chunks)-1)
+        return {'rows':zlib.decompress(self._history.chunks[index]).decode()}
 
     @bridge
     def get_round(self, name, sequence):
         integer(sequence,'回合編號',1)
-        archive = read_session(self._archive_path(name))
-        record = next((r for r in archive['rounds'] if r['sequence'] == sequence),None)
+        record = read_round(self._archive_path(name),sequence)
         if not record:
             raise ValueError('找不到這個回合。')
         return {'record':record}

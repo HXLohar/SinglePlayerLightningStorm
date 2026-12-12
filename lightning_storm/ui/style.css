@@ -159,3 +159,5 @@ body:has(#play-view:not([hidden])){overflow:hidden}#play-view{--play-height:calc
 #drunk-round-options button{border-color:#c88c39;background:#382917;color:#ffdb85}
 
 #drunk-options{border-top:1px solid var(--edge);margin-top:14px;padding-top:4px}#drunk-round-options{grid-template-columns:repeat(2,minmax(0,1fr))}#stop-extreme{width:100%;background:#e5cd83;color:#1e252c}#extreme-eta{text-align:center;min-height:18px;font-variant-numeric:tabular-nums}
+
+#chart-mode{flex-shrink:0;white-space:nowrap}#compress-copy{float:right}

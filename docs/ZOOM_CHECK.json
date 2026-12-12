@@ -41,6 +41,6 @@
     "new game clears zoom, chip selection and every bet",
     "no JavaScript errors during the native workflow"
   ],
-  "checked_at_utc": "2026-12-12T11:32:11.087126+00:00",
+  "checked_at_utc": "2026-12-12T11:42:53.991147+00:00",
   "suite": "Horizontal and nested chart zoom, reset, pointer mapping/cancellation, fixed RTP accumulation, four locales, normal 100K chip eligibility, capped doubling and new-game reset; EdgeChromium 1050 x 740"
 }

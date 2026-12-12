@@ -12,35 +12,18 @@ def decimal_points(value):
 
 
 def alternate_timelines(archive):
-    balances = {key:Fraction(archive['session']['starting_balance']) for key in ('best','mean','worst')}
-    series = {key:[{'sequence':0,'balance':decimal_points(value),'skipped':False}] for key,value in balances.items()}
-    highest = Fraction(archive['session']['starting_balance'])
-    incomplete = []
-    for record in archive['rounds']:
-        result = record['payload']['result']
-        alternate = result['wheel']['bonus'] in ('HotSpot','StormBonus') and not record['skipped'] and record['effective_stake'] > 0
-        options = result['details'].get('options')
-        if alternate and not options:
-            incomplete.append(record['sequence'])
-        multipliers = {'best':max(options),'mean':Fraction(sum(options),len(options)),'worst':min(options)} if alternate and options else None
-        for key in balances:
-            payout = record['effective_stake']*multipliers[key] if multipliers else record['payout']
-            if not record['skipped']:
-                balances[key] += payout-record['total_bet']
-            highest = max(highest,balances[key],record['balance_after'])
-            series[key].append({'sequence':record['sequence'],'balance':decimal_points(balances[key]),'skipped':record['skipped']})
-    top = max(Fraction(12000),highest*Fraction(105,100))
-    top_cents = -(-top.numerator*100//top.denominator)
-    return {'series':series, 'missing_option_rounds':incomplete,
-            'y_min':'0.00','y_max':decimal_points(Fraction(top_cents,100)),
-            'policy':'same actual wagers, skips and wheel outcomes; replace HotSpot/Storm payout only; continue even if hypothetical balance is negative; round display only'}
+    return summarize(archive)['counterfactual']
 
 
-def summarize(archive):
+def summarize(archive, *, step=1, detail=None):
     session, rounds = archive['session'], archive['rounds']
-    paid = [r for r in rounds if not r['skipped']]
-    wager = sum(r['total_bet'] for r in paid)
-    payout = sum(r['payout'] for r in paid)
+    count = paid = winning = wager = payout = 0
+    opening = session['starting_balance']
+    best = worst = highest = opening
+    mean = Fraction(opening)
+    incomplete = []
+    alternatives = {key:[{'sequence':0,'balance':decimal_points(opening),'skipped':False}]
+                    for key in ('best','mean','worst')}
     peak = session['starting_balance']
     drawdown = 0
     series = [{'sequence':0, 'balance':str(peak), 'skipped':False, 'total_bet':'0'}]
@@ -51,14 +34,50 @@ def summarize(archive):
         balance = record['balance_after']
         peak = max(peak,balance)
         drawdown = max(drawdown,peak-balance)
-        series.append({'sequence':record['sequence'], 'balance':str(balance), 'skipped':record['skipped'], 'total_bet':str(record['total_bet'])})
-        wheel = record['payload']['result']['wheel']
+        count += 1
+        seq = record['sequence']
+        skipped = record['skipped']
+        result = record['payload']['result']
+        wheel = result['wheel']
+        cost, win, stake = record['total_bet'],record['payout'],record['effective_stake']
+        if not skipped:
+            paid += 1
+            winning += win>0
+            wager += cost
+            payout += win
+            stats = result.get('option_stats')
+            if wheel['bonus'] in ('HotSpot','StormBonus') and stake:
+                options = result.get('details',{}).get('options')
+                if options:
+                    stats = min(options),max(options),sum(options),len(options)
+                if not stats:
+                    incomplete.append(seq)
+            else:
+                stats = None
+            if stats:
+                low,high,total,n = stats
+                best += stake*high-cost
+                worst += stake*low-cost
+                mean += Fraction(total*stake,n)-cost
+            else:
+                best += win-cost
+                worst += win-cost
+                mean += win-cost
+        highest = max(highest,best,worst,mean,balance)
+        if detail:
+            detail(seq,balance,skipped,cost,best,mean,worst)
+        if count%step==0 or count==archive.get('count'):
+            point={'sequence':seq,'balance':str(balance),'skipped':skipped,'total_bet':str(cost)}
+            if step>1:
+                point['cumulative_bet']=str(wager)
+            series.append(point)
+            for key,value in zip(alternatives,(best,mean,worst)):
+                alternatives[key].append({'sequence':seq,'balance':decimal_points(value),'skipped':skipped})
         symbols[wheel['bonus'] or 'Leaf'] += 1
         outcome=outcomes[wheel['bonus'] or 'Leaf']
         outcome['hits']+=1
         outcome['boosted_hits']+=wheel['boost']>1
         if not record['skipped']:
-            cost=record['total_bet'];win=record['payout']
             bucket=0 if win==0 else 1 if 2*win<=cost else 2 if win<cost else 3 if win<3*cost else 4 if win<10*cost else 5 if win<30*cost else 6 if win<100*cost else 7
             buckets[bucket]+=1
             if record['effective_stake']>0:
@@ -66,19 +85,26 @@ def summarize(archive):
                 outcome['max_payout']=str(max(int(outcome['max_payout']),win))
         if wheel['boost'] > 1:
             boosts[wheel['boost']] += 1
+    top = max(Fraction(12000),highest*Fraction(105,100))
+    top_cents = -(-top.numerator*100//top.denominator)
+    alternate = {'series':alternatives, 'missing_option_rounds':incomplete,
+            'y_min':'0.00','y_max':decimal_points(Fraction(top_cents,100)),
+            'policy':'same actual wagers, skips and wheel outcomes; replace HotSpot/Storm payout only; continue even if hypothetical balance is negative; round display only'}
+
+
     for outcome in outcomes.values():
-        outcome['percent']=100*outcome['hits']/len(rounds) if rounds else 0
-    return {'rounds':len(rounds), 'paid_rounds':len(paid), 'skipped_rounds':len(rounds)-len(paid),
-            'winning_paid_rounds':sum(r['payout'] > 0 for r in paid),
+        outcome['percent']=100*outcome['hits']/count if count else 0
+    return {'rounds':count, 'paid_rounds':paid, 'skipped_rounds':count-paid,
+            'winning_paid_rounds':winning,
             'total_bet':str(wager), 'total_payout':str(payout), 'net':str(payout-wager),
             'starting_balance':str(session['starting_balance']), 'ending_balance':str(session['balance']),
             'gross_return':payout/wager if wager else None,
             'max_drawdown':str(drawdown), 'peak_balance':str(peak),
             'symbols':dict(symbols), 'boosts':dict(boosts), 'outcomes':outcomes,
-            'return_distribution':[{'label':label,'count':count,'percent':100*count/len(paid) if paid else 0}
+            'return_distribution':[{'label':label,'count':count,'percent':100*count/paid if paid else 0}
                                    for label,count in zip(('0','(0, 0.5×]','(0.5×, 1×)','[1×, 3×)','[3×, 10×)','[10×, 30×)','[30×, 100×)','[100×, ∞)'),buckets)],
             'balance_series':series,
-            'counterfactual':alternate_timelines(archive)}
+            'counterfactual':alternate}
 
 
 def round_preview(record):

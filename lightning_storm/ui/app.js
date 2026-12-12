@@ -11,6 +11,7 @@ const announcedAchievements=new Set();
 const extremeDurations={100:2000,250:5000,500:10000,1000:20000,2000:40000,100000:null,1000000:null};
 let apeHold=null;
 const visibleTimelines={best:false,mean:true,worst:false,rtp:false};
+let detailedChart=null;
 let selectedRtp='95.12',chartZoom=null,chartSave=null;
 const money=n=>BigInt(n??0).toLocaleString('en-US');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -41,7 +42,7 @@ function updateWager(){const b=bets(),tenths=b.numbers.reduce((s,n)=>s+BigInt(n)
 }
 function lockControls(){const pending=!!state?.pending||autoLeft>0;document.querySelectorAll('.betting button').forEach(e=>e.disabled=busy||pending);$('language-picker').disabled=busy||pending;$('achievements-button').disabled=busy||pending;document.querySelectorAll('[data-language]').forEach(button=>button.disabled=busy);$('history-tab').disabled=busy||pending;
   $('bankroll-button').disabled=busy||pending||!state?.active;$('enable-degenerate').disabled=busy||pending;$('new-game').disabled=busy||pending;$('halve-bets').disabled=busy||pending||wagerCost()===0n;$('double-bets').disabled=busy||pending||!canDoubleBets();$('spin').disabled=busy||pending||!state?.active||chipBets.every(amount=>amount===0n);$('skip').disabled=busy||autoLeft>0||!state?.can_skip;$('auto-spin').disabled=!autoLeft&&(busy||pending||!state?.active||chipBets.every(amount=>amount===0n));$('auto-spin').textContent=autoLeft?t('stopAuto',{count:autoLeft}):t('autoSpin');$('auto-spin').setAttribute('aria-pressed',String(autoLeft>0));$('auto-more').disabled=autoLeft>0||$('auto-spin').disabled;document.querySelectorAll('[data-choice],[data-random-choice]').forEach(e=>e.disabled=busy);
-  document.querySelectorAll('#history-view select,#open-save,#open-current,#chart-reset,[data-round]').forEach(e=>e.disabled=busy);$('open-current').disabled=busy||!state?.completed_rounds;$('prev-page').disabled=busy||historyPage===0;$('next-page').disabled=busy||!historyData||historyPage+1>=historyData.pages;
+  document.querySelectorAll('#history-view select,#open-save,#open-current,#chart-mode,#compress-copy,#chart-reset,[data-round]').forEach(e=>e.disabled=busy);$('open-current').disabled=busy||!state?.completed_rounds;$('prev-page').disabled=busy||historyPage===0;$('next-page').disabled=busy||!historyData||historyPage+1>=historyData.pages;
 }
 function renderRecent(){const rounds=[...(state?.recent_rounds||[])].slice(-10).reverse();$('recent-rounds').innerHTML=rounds.map(r=>{const name=r.wheel.bonus||'Leaf',multiple=r.display_multiplier??0,summary=r.final_summary,mean=['HotSpot','StormBonus'].includes(r.wheel.bonus)&&summary,leafSkip=r.skipped&&name==='Leaf',missed=!r.skipped&&!r.participated&&name!=='Leaf',boost=r.wheel.boost;return `<div class="recent-entry" data-sequence="${r.sequence}"><div class="recent-round ${r.skipped?'was-skipped':''} ${missed?'has-missed':''}" data-bonus="${name}"><b title="${r.skipped?t('skipped'):signed(r.net)}" class="${leafSkip?'leaf-skip':r.skipped?'recent-skip':BigInt(r.net)<0n?'loss':'gain'}">${r.skipped?t('skipped'):signed(r.net)}</b><div class="recent-picture">${icons[name]}${boost>1?`<span class="recent-boost boost-${boostTier(boost)}">×${boost}</span>`:''}</div><strong class="recent-multiplier">${name==='Leaf'?'':multiplier(multiple)}</strong><small class="recent-mean">${mean?`<em>(${Number(summary.mean).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}×)</em>`:''}</small>${name!=='Leaf'&&r.wheel.number?`<span class="recent-number">#${r.wheel.number}</span>`:''}${missed?`<span class="missed-tag recent-missed">${t('notPlaying')}</span>`:''}</div></div>`;}).join('')||`<p class="no-history">${t('noHistory')}</p>`;}
 function renderWheel(assignments=[],wheel=null,labels=state?.wheel_numbers||Array.from({length:20},(_,i)=>i+1),flash={}){const canvas=$('roulette'),ctx=canvas.getContext('2d'),step=Math.PI*2/39,colors={BatteryCharger:'#45614b',MonsterMash:'#52436d',Fireball:'#784336',HotSpot:'#325a70',StormBonus:'#877036',Leaf:'#252e38'};ctx.clearRect(0,0,1000,1000);
@@ -166,7 +167,7 @@ function drawFireball(canvas,metadata,events,override=null,highlight=null,landed
 }
 function showView(view){for(const [page,tab] of [['play-view','play-tab'],['history-view','history-tab'],['achievements-view','achievements-button'],['settings-view','language-picker']]){$(page).hidden=page!==view;$(tab).classList.toggle('active',page===view);}scrollTo(0,0);}
 function showPlay(){showView('play-view');}
-async function newGame(){return action(async()=>{const response=await api('new_game');chipBets.fill(0n);chipValue=10;$('chip-value').textContent='10';$('chip-image').src='assets/chip-10.png';balanceClicks=[];chartZoom=null;chartSave=null;$('chart-reset').hidden=true;updateWager();showPlay();historyData=null;archiveRecord=null;historySource=null;historyPage=0;$('kind-filter').value='all';$('bonus-filter').value='all';$('stats-cards').innerHTML='';$('history-rows').innerHTML='';$('detail-stage').innerHTML='';return response;});}
+async function newGame(){return action(async()=>{const response=await api('new_game');chipBets.fill(0n);chipValue=10;$('chip-value').textContent='10';$('chip-image').src='assets/chip-10.png';balanceClicks=[];chartZoom=null;chartSave=null;$('chart-reset').hidden=true;updateWager();showPlay();historyData=null;detailedChart=null;archiveRecord=null;historySource=null;historyPage=0;$('kind-filter').value='all';$('bonus-filter').value='all';$('stats-cards').innerHTML='';$('history-rows').innerHTML='';$('detail-stage').innerHTML='';return response;});}
 function showHistory(){
   if(state?.pending||busy)return;
   showView('history-view');
@@ -177,7 +178,7 @@ function showHistory(){
 async function openHistory(source){
   return action(async()=>{
     if(source==='picked'&&!(await api('pick_save')).selected)return;
-    historySource=source;historyPage=0;historyData=null;archiveRecord=null;chartZoom=null;
+    historySource=source;historyPage=0;historyData=null;detailedChart=null;archiveRecord=null;chartZoom=null;
     $('kind-filter').value='all';$('bonus-filter').value='all';
     $('archive-content').hidden=true;$('archive-status').hidden=false;
     $('archive-status').textContent=t('loadingSave');
@@ -186,7 +187,7 @@ async function openHistory(source){
   });
 }
 function renderHistory(){const r=historyData;if(!r)return;if(chartSave!==r.name){chartZoom=null;chartSave=r.name;}const s=r.summary;$('archive-note').textContent=t('archiveNote',{name:r.name,version:r.session.model_version});const cards=[['endingBalance',money(s.ending_balance)+' PTS'],['net',signed(s.net)],['totalWager',money(s.total_bet)+' PTS'],['totalPayout',money(s.total_payout)+' PTS'],['round',t('roundCounts',{all:s.rounds,paid:s.paid_rounds,skipped:s.skipped_rounds})],['return',s.gross_return===null?'—':(s.gross_return*100).toFixed(2)+'%'],['drawdown',money(s.max_drawdown)+' PTS'],['winningRounds',s.winning_paid_rounds+' / '+s.paid_rounds]];
-  $('stats-cards').innerHTML=cards.map(([key,value])=>`<div class="stat-card"><small>${t(key)}</small><strong>${value}</strong></div>`).join('');$('stats-cards').children[1].classList.toggle('loss',BigInt(s.net)<0);renderChart(s.balance_series,s.counterfactual);
+  $('stats-cards').innerHTML=cards.map(([key,value])=>`<div class="stat-card"><small>${t(key)}</small><strong>${value}</strong></div>`).join('');$('stats-cards').children[1].classList.toggle('loss',BigInt(s.net)<0);$('compress-copy').hidden=historySource!=='picked'||r.version!==1;drawHistoryChart();
   $('distribution-summary').innerHTML=Object.keys(names).map(name=>{const v=s.outcomes[name];return `<div class="outcome-stat"><span class="outcome-percent" title="${t('occurrenceRate')}">${v.percent.toFixed(2)}%</span>${icons[name]}<b>${names[name]}</b><strong title="${t('outcomeCounts')}">${v.hits} (${v.boosted_hits})</strong><small>${t('maxMultiplier')}</small><span>${multiplier(v.max_multiplier)}</span><small>${t('maxWin')}</small><span>${money(v.max_payout)} PTS</span></div>`;}).join('')+`<div class="outcome-boosts">${t('boosts')}: ${Object.entries(s.boosts).map(([value,count])=>value+'× '+t('times',{count})).join(' / ')||t('none')}</div>`;
   $('return-distribution').innerHTML=s.return_distribution.map(bin=>`<div><b>${esc(bin.label)}</b><strong>${bin.count}</strong><span>${bin.percent.toFixed(2)}%</span></div>`).join('');
   $('history-rows').innerHTML=r.records.map(v=>`<tr><td><button class="round-link" data-round="${v.sequence}">#${v.sequence}</button><small>${t(v.skipped?'skipped':'paid')}</small></td><td>${icons[v.wheel.bonus||'Leaf']} ${names[v.wheel.bonus||'Leaf']}<small>${v.wheel.number?'#'+v.wheel.number+' · ':''}×${v.wheel.boost}${v.multiplier?' · '+v.multiplier+'×':''}</small></td><td>${money(v.total_bet)}</td><td>${money(v.payout)}</td><td class="${BigInt(v.net)<0?'loss':'gain'}">${money(v.net)}</td><td>${money(v.balance_after)}</td></tr>`).join('')||`<tr><td colspan="6" class="no-records">${t('noMatch')}</td></tr>`;
@@ -199,7 +200,32 @@ function cents(value){const s=String(value),[whole,fraction='']=s.replace('-',''
 function formatCents(n){const a=n<0n?-n:n;return (n<0n?'-':'')+money(a/100n)+'.'+String(a%100n).padStart(2,'0');}
 function decimalMoney(value){return formatCents(cents(value));}
 function renderAchievements(rows){const locale=language.replace('-','_');$('achievement-list').innerHTML=rows.map(row=>`<article class="achievement ${row.unlocked_at?'is-unlocked':''}"><div class="achievement-title"><b>${esc(row['name_'+locale])}</b><span title="${row.stars}">${'★'.repeat(row.stars)}</span></div><p>${esc(row['description_'+locale])}</p><small>${row.unlocked_at?t('unlocked')+' · '+esc(row.unlocked_at.slice(0,19).replace('T',' ')):t('locked')}</small></article>`).join('');$('achievement-count').textContent=rows.filter(row=>row.unlocked_at).length+'/'+rows.length;}
-function fixedRtpSeries(series,percent){let wager=0n;const rate=BigInt(percent.replace('.',''))-10000n,opening=cents(series[0].balance)*100n;return series.map((p,i)=>{if(i&&!p.skipped)wager+=BigInt(p.total_bet||0);const numerator=opening+wager*rate,absolute=((numerator<0n?-numerator:numerator)+50n)/100n,value=numerator<0n?-absolute:absolute;return {...p,balance:(value<0n?'-':'')+String(absolute/100n)+'.'+String(absolute%100n).padStart(2,'0')};});}
+function drawHistoryChart(){
+  const data=detailedChart||historyData.summary;
+  $('chart-mode').hidden=!historyData.chart_chunks;
+  $('chart-mode').textContent=t(detailedChart?'snapshotChart':'detailedChart');
+  renderChart(data.balance_series,data.counterfactual);
+}
+async function toggleChartMode(){
+  if(detailedChart)detailedChart=null;
+  else{
+    const source=historyData.summary,series={},actual=[source.balance_series[0]];
+    for(const key of ['best','mean','worst'])series[key]=[source.counterfactual.series[key][0]];
+    for(let i=0;i<historyData.chart_chunks;i++){
+      $('chart-mode').textContent=t('loadingSave')+' '+(i+1)+'/'+historyData.chart_chunks;
+      const chunk=await api('chart_chunk',i);
+      for(const [sequence,balance,skipped,total_bet,best,mean,worst] of JSON.parse(chunk.rows)){
+        actual.push({sequence,balance,skipped,total_bet});
+        series.best.push({sequence,balance:best});
+        series.mean.push({sequence,balance:mean});
+        series.worst.push({sequence,balance:worst});
+      }
+    }
+    detailedChart={balance_series:actual,counterfactual:{...source.counterfactual,series}};
+  }
+  chartZoom=null;drawHistoryChart();
+}
+function fixedRtpSeries(series,percent){let wager=0n;const rate=BigInt(percent.replace('.',''))-10000n,opening=cents(series[0].balance)*100n;return series.map((p,i)=>{if(p.cumulative_bet!==undefined)wager=BigInt(p.cumulative_bet);else if(i&&!p.skipped)wager+=BigInt(p.total_bet||0);const numerator=opening+wager*rate,absolute=((numerator<0n?-numerator:numerator)+50n)/100n,value=numerator<0n?-absolute:absolute;return {...p,balance:(value<0n?'-':'')+String(absolute/100n)+'.'+String(absolute%100n).padStart(2,'0')};});}
 function timelineStart(actual,alternate){const index=alternate.findIndex((p,i)=>cents(p.balance)!==cents(actual[i].balance));return index<0?-1:Math.max(0,index-1);}
 function chartAxis(seriesList){let peak=0n,trough=0n;for(const points of seriesList)for(const point of points){const value=cents(point.balance);if(value>peak)peak=value;if(value<trough)trough=value;}const padded=(peak*105n+99n)/100n,required=padded>1200000n?padded:1200000n,below=(-trough*105n+99n)/100n,target=(required+below+4n)/5n;let magnitude=100000n;while(magnitude*10n<=target)magnitude*=10n;const step=[1n,2n,3n,5n,10n].find(factor=>factor*magnitude>=target)*magnitude,top=(required+step-1n)/step*step,bottom=-((below+step-1n)/step)*step;return {top,bottom,step,ticks:Array.from({length:Number((top-bottom)/step)+1},(_,i)=>bottom+BigInt(i)*step)};}
 function chartLabels(points){
@@ -221,8 +247,14 @@ function renderChart(series,alternate){
   const lines=allLines.map(([key,label,points,color])=>[key,label,points.slice(first,last+1),color]);series=fullSeries.slice(first,last+1);
   $('chart-reset').hidden=!chartZoom;$('chart-reset').onclick=()=>{chartZoom=null;renderChart(fullSeries,alternate);};
   const axis=chartAxis(lines.map(([, ,points])=>points)),high=axis.top,low=axis.bottom,span=high-low;
-  const xy=points=>points.map((p,i)=>[90+795*i/Math.max(1,points.length-1),350-280*Number((cents(p.balance)-low)*1000000n/span)/1000000]);
-  $('balance-chart').innerHTML=`<svg viewBox="0 0 1000 410" role="img" data-y-min="${low/100n}" data-y-max="${high/100n}" data-y-step="${axis.step/100n}" aria-label="${t('chart')}"><defs><clipPath id="chart-clip"><rect x="89" y="69" width="798" height="282"/></clipPath></defs>${axis.ticks.map(value=>{const y=350-280*Number((value-low)*1000000n/span)/1000000;return `<line x1="90" x2="885" y1="${y}" y2="${y}" stroke="${value===0n&&low<0n?'#fff':'#293642'}" ${value===0n&&low<0n?'data-zero-line="true"':'stroke-dasharray="3 5"'}/><text data-y-tick="${value/100n}" x="80" y="${y+4}" text-anchor="end">${money(value/100n)}</text>`;}).join('')}<g clip-path="url(#chart-clip)">${lines.map(([key,,points,color])=>{const absolute=starts[key],start=Math.max(0,absolute-first);return absolute<0||absolute>last?'':`<polyline data-timeline="${key}" data-start-sequence="${points[start].sequence}" points="${xy(points).slice(start).map(p=>p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="${key==='actual'?2.5:1.8}" ${key==='actual'?'':'stroke-dasharray="7 5"'}/>`;}).join('')}</g><rect id="chart-selection" x="90" y="70" width="0" height="280" fill="#64b5ff33" stroke="#64b5ff" visibility="hidden" pointer-events="none"/><line id="chart-cursor" x1="90" x2="90" y1="32" y2="355" stroke="#f0c877" opacity="0"/><g id="chart-labels" pointer-events="none"></g><g id="chart-round-label" pointer-events="none"></g><text x="90" y="400">${series[0].sequence?t('roundNumber',{number:series[0].sequence}):t('opening')}</text><text x="885" y="400" text-anchor="end">${t('roundNumber',{number:series.at(-1).sequence})}</text></svg>`;
+  const xAt=i=>90+795*i/Math.max(1,series.length-1);
+  const yAt=p=>350-280*Number((cents(p.balance)-low)*1000000n/span)/1000000;
+  function polyline(points,start){
+    const parts=[];
+    for(let i=start;i<points.length;i++)parts.push(xAt(i).toFixed(4)+','+yAt(points[i]).toFixed(4));
+    return parts.join(' ');
+  }
+  $('balance-chart').innerHTML=`<svg viewBox="0 0 1000 410" role="img" data-y-min="${low/100n}" data-y-max="${high/100n}" data-y-step="${axis.step/100n}" aria-label="${t('chart')}"><defs><clipPath id="chart-clip"><rect x="89" y="69" width="798" height="282"/></clipPath></defs>${axis.ticks.map(value=>{const y=350-280*Number((value-low)*1000000n/span)/1000000;return `<line x1="90" x2="885" y1="${y}" y2="${y}" stroke="${value===0n&&low<0n?'#fff':'#293642'}" ${value===0n&&low<0n?'data-zero-line="true"':'stroke-dasharray="3 5"'}/><text data-y-tick="${value/100n}" x="80" y="${y+4}" text-anchor="end">${money(value/100n)}</text>`;}).join('')}<g clip-path="url(#chart-clip)">${lines.map(([key,,points,color])=>{const absolute=starts[key],start=Math.max(0,absolute-first);return absolute<0||absolute>last?'':`<polyline data-timeline="${key}" data-start-sequence="${points[start].sequence}" points="${polyline(points,start)}" fill="none" stroke="${color}" stroke-width="${key==='actual'?2.5:1.8}" ${key==='actual'?'':'stroke-dasharray="7 5"'}/>`;}).join('')}</g><rect id="chart-selection" x="90" y="70" width="0" height="280" fill="#64b5ff33" stroke="#64b5ff" visibility="hidden" pointer-events="none"/><line id="chart-cursor" x1="90" x2="90" y1="32" y2="355" stroke="#f0c877" opacity="0"/><g id="chart-labels" pointer-events="none"></g><g id="chart-round-label" pointer-events="none"></g><text x="90" y="400">${series[0].sequence?t('roundNumber',{number:series[0].sequence}):t('opening')}</text><text x="885" y="400" text-anchor="end">${t('roundNumber',{number:series.at(-1).sequence})}</text></svg>`;
   $('timeline-note').textContent=t('timelineNote')+(visibleTimelines.rtp?' '+t('fixedRtpNote'):'')+(alternate.missing_option_rounds.length?' '+t('missingOptions',{count:alternate.missing_option_rounds.length}):'');
   $('chart-hover').textContent=t('chartHint');$('chart-hover').title='';
   const svg=$('balance-chart').querySelector('svg');let drag=null;
@@ -231,10 +263,10 @@ function renderChart(series,alternate){
   const showPoint=e=>{
     const x=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()).x,index=Math.max(0,Math.min(series.length-1,Math.round((x-90)/795*(series.length-1)))),p=series[index];
     $('chart-hover').textContent=`${p.sequence?'#'+p.sequence:t('opening')}${p.skipped?' · '+t('skipped'):''} · `+lines.map(([key,label,points])=>`${t(label)}${key==='rtp'?' '+selectedRtp+'%':''} ${decimalMoney(points[index].balance)}`).join(' / ');$('chart-hover').title=$('chart-hover').textContent;
-    const cursor=$('chart-cursor'),roundX=xy(series)[index][0];cursor.setAttribute('x1',roundX);cursor.setAttribute('x2',roundX);cursor.setAttribute('opacity','1');
+    const cursor=$('chart-cursor'),roundX=xAt(index);cursor.setAttribute('x1',roundX);cursor.setAttribute('x2',roundX);cursor.setAttribute('opacity','1');
     const roundLabel=p.sequence?'#'+p.sequence:t('opening'),roundWidth=Math.max(58,roundLabel.length*8+18);
     $('chart-round-label').innerHTML=`<rect x="${roundX-roundWidth/2}" y="8" width="${roundWidth}" height="24" rx="5" fill="#101b27" stroke="#f0c877"/><text x="${roundX}" y="25" text-anchor="middle" style="fill:#f0c877">${esc(roundLabel)}</text>`;
-    const labels=chartLabels(lines.map(([key,label,points,color])=>({key,label:t(label)+(key==='rtp'?' '+selectedRtp+'%':''),color,amount:cents(points[index].balance),value:decimalMoney(points[index].balance),x:xy(points)[index][0],y:xy(points)[index][1]})));
+    const labels=chartLabels(lines.map(([key,label,points,color])=>({key,label:t(label)+(key==='rtp'?' '+selectedRtp+'%':''),color,amount:cents(points[index].balance),value:decimalMoney(points[index].balance),x:xAt(index),y:yAt(points[index])})));
     $('chart-labels').innerHTML='<g class="chart-leaders">'+labels.map(p=>`<line x1="${p.x}" x2="${p.x}" y1="${p.y}" y2="${p.center}" stroke="${p.color}"/>`).join('')+'</g>'+labels.map(p=>`<g data-chart-label="${p.key}" data-anchor-y="${p.y}" data-center-y="${p.center}"><rect x="${p.x-75}" y="${p.center-17}" width="150" height="34" rx="5" fill="#101b27" stroke="${p.color}"/><text x="${p.x}" y="${p.center-3}" text-anchor="middle" style="fill:${p.color}">${esc(p.label)}<tspan x="${p.x}" dy="14">${esc(p.value)}</tspan></text></g>`).join('');
   };
   const finishDrag=(e,apply)=>{
@@ -264,8 +296,14 @@ async function boot(){const resize=new ResizeObserver(entries=>entries.forEach(e
   $('extreme-progress-dialog').addEventListener('cancel',e=>e.preventDefault());$('close-extreme-summary').addEventListener('click',()=>$('extreme-summary-dialog').close());for(const id of ['extreme-round-options','drunk-round-options'])$(id).addEventListener('click',e=>{const button=e.target.closest('[data-extreme-rounds]');if(!button)return;$('auto-dialog').close();extremeAutoSpin(Number(button.dataset.extremeRounds));});
   $('auto-spin').addEventListener('click',()=>toggleAutoSpin());$('auto-more').addEventListener('click',()=>$('auto-dialog').showModal());$('close-auto').addEventListener('click',()=>$('auto-dialog').close());$('auto-round-options').addEventListener('click',e=>{const button=e.target.closest('[data-auto-rounds]');if(!button)return;$('auto-dialog').close();toggleAutoSpin(Number(button.dataset.autoRounds));});$('spin').addEventListener('click',()=>spinRound(false));$('skip').addEventListener('click',()=>spinRound(true));$('play-tab').addEventListener('click',showPlay);$('back-play').addEventListener('click',showPlay);$('history-tab').addEventListener('click',showHistory);$('open-save').onclick=()=>openHistory('picked');$('open-current').onclick=()=>openHistory('current');
   ['kind-filter','bonus-filter'].forEach(id=>$(id).addEventListener('change',()=>{historyPage=0;action(loadHistory);}));$('prev-page').addEventListener('click',()=>{if(historyPage>0){historyPage--;action(loadHistory);}});$('next-page').addEventListener('click',()=>{if(historyData&&historyPage+1<historyData.pages){historyPage++;action(loadHistory);}});
-  $('rtp-value').addEventListener('change',()=>{selectedRtp=$('rtp-value').value;if(historyData)renderChart(historyData.summary.balance_series,historyData.summary.counterfactual);});
-  document.querySelectorAll('[data-timeline-toggle]').forEach(input=>input.addEventListener('change',()=>{visibleTimelines[input.dataset.timelineToggle]=input.checked;if(historyData)renderChart(historyData.summary.balance_series,historyData.summary.counterfactual);}));
+  $('chart-mode').onclick=()=>action(toggleChartMode);
+  $('compress-copy').onclick=()=>action(async()=>{
+    $('compress-copy').textContent=t('loadingSave');
+    try{const copy=await api('compress_copy');$('compress-copy').hidden=true;$('archive-note').textContent=t('copyReady',{path:copy.path});}
+    finally{$('compress-copy').textContent=t('compressCopy');}
+  });
+  $('rtp-value').addEventListener('change',()=>{selectedRtp=$('rtp-value').value;if(historyData)drawHistoryChart();});
+  document.querySelectorAll('[data-timeline-toggle]').forEach(input=>input.addEventListener('change',()=>{visibleTimelines[input.dataset.timelineToggle]=input.checked;if(historyData)drawHistoryChart();}));
   document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target?.closest?.('#auto-spin,#auto-more'))e.preventDefault();if(!['Space','Enter','NumpadEnter','KeyS','KeyR','Digit1','Digit2','Digit3','Numpad1','Numpad2','Numpad3'].includes(e.code)||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.isComposing||busy||$('play-view').hidden||document.querySelector('dialog[open]')||e.target.closest?.('input,select,textarea,[contenteditable="true"]'))return;if(/^(Digit|Numpad)[123]$/.test(e.code)){const button=document.querySelector('#stage [data-choice="'+(Number(e.code.slice(-1))-1)+'"]');if(state?.pending?.phase==='choice'&&state.pending.wheel.bonus==='StormBonus'&&button&&!button.disabled){e.preventDefault();button.click();}return;}if(e.code==='KeyR'){const random=document.querySelector('#stage [data-random-choice]');if(state?.pending?.phase==='choice'&&random&&!random.disabled){e.preventDefault();random.click();}return;}if(state?.pending)return;if(e.code==='KeyS'){if(!$('skip').disabled){e.preventDefault();spinRound(true);}return;}const button=e.target.closest?.('button');if(button&&!button.matches('#spin,[data-bet],[data-remove],#full-cover,#clear-bets,#odd-bets,#even-bets')&&!(e.code==='Space'&&['auto-spin','auto-more'].includes(button.id)))return;if(e.code==='Space'&&$('stage').querySelector('.close-feature')){e.preventDefault();closeBonus();return;}if(!$('spin').disabled){e.preventDefault();spinRound(false);}});
   await action(async()=>initial.state.active?resumeRound(initial):api('new_game'));
 }
