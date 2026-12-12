@@ -104,17 +104,21 @@ class ApeTests(unittest.TestCase):
         self.assertFalse(self.api.extreme_auto_spin('too-big',asdict(Bets.from_numbers({1:501},base_bet=10)),100)['ok'])
         self.assertEqual(self.model.draws,before)
 
-    def test_batch_stops_before_invalid_debt_wager_without_losing_completed_round(self):
+    def test_extreme_cost_cap_applies_even_when_the_balance_would_stay_positive(self):
         self.activate()
         wager=asdict(Bets.from_numbers({1:600},base_bet=10))
-        response=self.api.extreme_auto_spin('stop',wager,100)
-        self.assertTrue(response['ok'],response)
-        self.assertEqual(response['summary']['completed'],1)
-        self.assertEqual(response['summary']['balance_after'],4000)
-        self.assertIn('5000',response['summary']['stopped_reason'])
-        self.assertIsNone(response['state']['pending'])
-        self.assertEqual(self.model.draws,1)
-        self.assertEqual(self.api.extreme_auto_spin('stop',wager,100),response)
+        response=self.api.extreme_auto_spin('too-large',wager,100)
+        self.assertFalse(response['ok'],response)
+        self.assertIn('XXXTreme wagers',response['error'])
+        self.assertEqual(self.api.get_state()['state']['balance'],'10000')
+        self.assertEqual(self.model.draws,0)
+        chaser=asdict(Bets(base_bet=10,x_chaser=65))
+        self.assertFalse(self.api.extreme_auto_spin('chaser-too-large',chaser,100)['ok'])
+        self.assertEqual(self.model.draws,0)
+        self.assertIsNone(self.api.get_extreme_progress('too-large')['progress'])
+        # Normal Ape rounds retain their separate rule for a nonnegative remainder.
+        self.assertTrue(self.api.start_round('normal-large',wager)['ok'])
+        self.api.reveal_wheel('normal-large');self.api.complete_round('normal-large')
 
     def test_choice_bonuses_are_random_and_saved_with_full_boards(self):
         self.activate()
@@ -150,6 +154,75 @@ class ApeTests(unittest.TestCase):
         for rule in store.catalog:
             self.assertFalse(eligible(rule['rule'],rule['target'],[record]*10,True),rule['id'])
         self.assertEqual(next(r for r in store.public() if r['id']=='leaf_10')['stars'],5)
+
+    def test_progress_is_live_while_the_batch_owns_the_game_lock(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        self.activate()
+        original=self.model.draw;blocked=Event();release=Event()
+        def draw():
+            if self.model.draws==3:
+                blocked.set()
+                if not release.wait(5):raise ValueError('Test timed out')
+            return original()
+        self.model.draw=draw
+        self.assertIsNone(self.api.get_extreme_progress('progress')['progress'])
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            job=pool.submit(self.api.extreme_auto_spin,'progress',self.bet,100)
+            try:
+                self.assertTrue(blocked.wait(5))
+                progress=self.api.get_extreme_progress('progress')
+                self.assertEqual(progress['progress'],{'id':'progress','completed':3,'requested':100})
+                progress['progress']['completed']=99
+                self.assertEqual(self.api.get_extreme_progress('progress')['progress']['completed'],3)
+                self.assertIsNone(self.api.get_extreme_progress('another')['progress'])
+            finally:release.set()
+            self.assertTrue(job.result()['ok'])
+        self.assertEqual(self.api.get_extreme_progress('progress')['progress']['completed'],100)
+        self.assertFalse(self.api.get_extreme_progress(None)['ok'])
+        self.api.new_game()
+        self.assertIsNone(self.api.get_extreme_progress('progress')['progress'])
+
+    def test_top_three_use_final_multiplier_with_the_original_boost_and_mean(self):
+        from lightning_storm.bonuses import BonusResult
+        self.activate()
+        draws=[]
+        for name in ('BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus'):
+            for boost,options in [(2,(15,)),(50,(9,)),(5,(22,)),(10,(22,)),(1,(30,))]:
+                if name in ('HotSpot','StormBonus'):options=(options[0],options[0]+10,options[0]+20)
+                draws.append(BonusResult(name,boost,options,(),{}))
+        original=self.model.draw
+        def draw():
+            self.model.bonus=draws[self.model.draws] if self.model.draws<len(draws) else None
+            return original()
+        self.model.draw=draw
+        response=self.api.extreme_auto_spin('top',self.bet,100)
+        self.assertTrue(response['ok'],response)
+        records=read_session(self.api._session.path)['rounds']
+        for name,top in response['summary']['top_results'].items():
+            candidates=[r for r in records if r['payload']['result']['wheel']['bonus']==name]
+            expected=sorted(candidates,key=lambda r:(-r['payload']['result']['multiplier'],r['sequence']))[:3]
+            self.assertEqual([r['sequence'] for r in top],[r['sequence'] for r in expected])
+            for result,record in zip(top,expected):
+                original=record['payload']['result']
+                self.assertEqual((result['boost'],result['number'],result['multiplier']),(original['wheel']['boost'],original['wheel']['number'],original['multiplier']))
+                self.assertEqual(result['mean'],original['details']['final_summary']['mean'] if name in ('HotSpot','StormBonus') else None)
+        # Final multiplier wins over the larger wheel boost; ties keep their original order.
+        self.assertEqual([r['boost'] for r in response['summary']['top_results']['Fireball']],[1,5,10])
+        self.assertEqual(self.api.extreme_auto_spin('top',self.bet,100)['summary'],response['summary'])
+
+    def test_partial_and_leaf_only_batches_do_not_invent_top_results(self):
+        self.activate()
+        original=self.model.draw
+        def draw():
+            if self.model.draws==1:raise ValueError('Stopped test batch')
+            return original()
+        self.model.draw=draw
+        result=self.api.extreme_auto_spin('leaf-top',self.bet,100)
+        self.assertEqual(result['summary']['completed'],1)
+        self.assertEqual(self.api.get_extreme_progress('leaf-top')['progress']['completed'],1)
+        self.assertEqual(len(result['summary']['top_results']),5)
+        self.assertTrue(all(not values for values in result['summary']['top_results'].values()))
 
     def test_legacy_archives_without_ape_column_stay_read_only_and_finite(self):
         import hashlib

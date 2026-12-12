@@ -43,7 +43,7 @@ def summarize(archive):
     payout = sum(r['payout'] for r in paid)
     peak = session['starting_balance']
     drawdown = 0
-    series = [{'sequence':0, 'balance':str(peak), 'skipped':False}]
+    series = [{'sequence':0, 'balance':str(peak), 'skipped':False, 'total_bet':'0'}]
     symbols, boosts = Counter(), Counter()
     outcomes={key:{'hits':0,'boosted_hits':0,'max_multiplier':0,'max_payout':'0'} for key in SYMBOL_COUNTS}
     buckets=[0]*8
@@ -51,7 +51,7 @@ def summarize(archive):
         balance = record['balance_after']
         peak = max(peak,balance)
         drawdown = max(drawdown,peak-balance)
-        series.append({'sequence':record['sequence'], 'balance':str(balance), 'skipped':record['skipped']})
+        series.append({'sequence':record['sequence'], 'balance':str(balance), 'skipped':record['skipped'], 'total_bet':str(record['total_bet'])})
         wheel = record['payload']['result']['wheel']
         symbols[wheel['bonus'] or 'Leaf'] += 1
         outcome=outcomes[wheel['bonus'] or 'Leaf']

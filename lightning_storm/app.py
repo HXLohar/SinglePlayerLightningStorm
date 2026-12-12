@@ -75,6 +75,7 @@ class GameAPI:
         self._window = None
         self._requests = {}
         self._extreme_requests = {}
+        self._extreme_progress = None
         self._achievements = Achievements(self._directory)
         self._achievement_events = self._achievements.reconcile()
         # Only closed files are safe to remove: another app may own an active temporary.
@@ -156,6 +157,7 @@ class GameAPI:
                                 achievement_stars=stars)
         self._last, self._requests = None, {}
         self._extreme_requests = {}
+        self._extreme_progress = None
         self._settled_low = self._session.balance
         self._recent = []
         self._achievement_rounds = []
@@ -193,10 +195,13 @@ class GameAPI:
             if previous['signature']!=signature:raise ValueError('Batch ID already used')
             return {**self._state(),'summary':previous['summary']}
         if self._pending:raise ValueError('Please finish the current round before starting a batch')
+        if bets.cost>5000:raise ValueError('XXXTreme wagers cannot exceed 5000 PTS')
         self._session.validate_bet(bets.cost)
         summary={'requested':rounds,'completed':0,'balance_before':self._session.balance,
                  'total_bet':0,'payout':0,'outcomes':{name:0 for name in ('Leaf','BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus')},
+                 'top_results':{name:[] for name in ('BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus')},
                  'stopped_reason':None,'first_sequence':None,'last_sequence':None}
+        self._extreme_progress={'id':request_id,'completed':0,'requested':rounds}
         for index in range(rounds):
             try:
                 self._start_round(f'extreme:{request_id}:{index}',payload)
@@ -213,12 +218,28 @@ class GameAPI:
             summary['total_bet']+=record['total_bet']
             summary['payout']+=record['payout']
             summary['outcomes'][record['payload']['result']['wheel']['bonus'] or 'Leaf']+=1
+            result=record['payload']['result'];wheel=result['wheel']
+            if wheel['bonus']:
+                top=summary['top_results'][wheel['bonus']]
+                top.append({'sequence':record['sequence'],'number':wheel['number'],
+                            'multiplier':result['multiplier'],'boost':wheel['boost'],
+                            'mean':result['details']['final_summary']['mean'] if wheel['bonus'] in ('HotSpot','StormBonus') else None})
+                top.sort(key=lambda row:(-row['multiplier'],row['sequence']))
+                del top[3:]
             if summary['first_sequence'] is None:summary['first_sequence']=record['sequence']
             summary['last_sequence']=record['sequence']
+            self._extreme_progress={'id':request_id,'completed':summary['completed'],'requested':rounds}
         summary['balance_after']=self._session.balance
         summary['net']=summary['payout']-summary['total_bet']
         self._extreme_requests[request_id]={'signature':signature,'summary':summary}
         return {**self._state(),'summary':summary}
+
+    def get_extreme_progress(self, request_id):
+        # The batch holds the game lock; publish whole snapshots so polling never waits for it.
+        if not isinstance(request_id,str) or not 1<=len(request_id)<=96:
+            return {'ok':False,'error':'Invalid batch request'}
+        progress=self._extreme_progress
+        return {'ok':True,'progress':dict(progress) if progress and progress['id']==request_id else None}
 
     @bridge
     def get_achievements(self):

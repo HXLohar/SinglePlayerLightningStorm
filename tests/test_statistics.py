@@ -48,6 +48,7 @@ class StatisticsTests(unittest.TestCase):
         self.assertAlmostEqual(sum(row['percent'] for row in result['outcomes'].values()),100)
         self.assertEqual(result['max_drawdown'],'610')
         self.assertEqual([p['balance'] for p in result['balance_series']],['10000','9390','9390','9970'])
+        self.assertEqual([p['total_bet'] for p in result['balance_series']],['0','610','0','20'])
 
     def test_archive_pages_filters_and_read_only_bytes(self):
         with tempfile.TemporaryDirectory() as directory:

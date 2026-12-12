@@ -3,6 +3,11 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  fixedRtpNote:['指定 RTP 线按每局总费用 × 指定百分比计算派彩，跳过回合不变。','指定 RTP 線按每局總費用 × 指定百分比計算派彩，跳過回合不變。','The fixed RTP line pays total round cost × the selected percentage each round; skipped rounds stay unchanged.','La línea de RTP fijo paga el coste total de cada ronda × el porcentaje elegido; las rondas saltadas no cambian el saldo.'],
+  fixedRtp:['指定 RTP','指定 RTP','Fixed RTP','RTP fijo'],
+  viewResults:['查看结果','查看結果','View results','Ver resultados'],
+  extremeWagerLimit:['超极限自动旋转每回合总费用不能超过 5,000 PTS。','超極限自動旋轉每回合總費用不能超過 5,000 PTS。','XXXTreme Auto Spin wagers cannot exceed 5,000 PTS per round.','Las apuestas de XXXTreme Auto Spin no pueden superar los 5,000 PTS por ronda.'],
+  bonusTopThree:['各 Bonus 最高 3 个结果','各 Bonus 最高 3 個結果','Top 3 results per bonus','Los 3 mejores resultados por bonus'],
   apeMode:["猩猩模式", "猩猩模式", "Ape Mode", "Ape Mode"],
   apePrompt:["激活猩猩模式？可无限负债，但扣款后余额为负的回合总成本不能超过 5,000 PTS。激活后无法解锁任何成就，并解锁超极限自动旋转。新游戏恢复普通模式。", "啟用猩猩模式？可無限負債，但扣款後餘額為負的回合總成本不能超過 5,000 PTS。啟用後無法解鎖任何成就，並解鎖超極限自動旋轉。新遊戲恢復普通模式。", "Activate Ape Mode? Debt is unlimited, but any wager leaving a negative balance must cost no more than 5,000 PTS. Achievements are disabled and XXXTreme Auto Spin is unlocked. New games start in normal mode.", "¿Activar Ape Mode? La deuda es ilimitada, pero una apuesta que deje el saldo en negativo no puede costar más de 5,000 PTS. Se desactivan los logros y se desbloquea XXXTreme Auto Spin. Las partidas nuevas comienzan en modo normal."],
   extremeAuto:["超极限自动旋转", "超極限自動旋轉", "XXXTreme Auto Spin", "XXXTreme Auto Spin"],
@@ -207,4 +212,4 @@ const messages={
 };
 function t(key,values={}){const row=messages[key];if(!row)throw Error('Missing translation: '+key);return row[languages.indexOf(language)].replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));}
 function translateStatic(){document.documentElement.lang=language;document.title=t('appTitle');document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));document.querySelectorAll('[data-i18n-aria]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.i18nAria)));}
-function errorMessage(message){if(message.includes('Debt wagers'))return t('debtWagerLimit');if(message.includes('Insufficient balance'))return t('insufficient');if((message.includes('總下注不能超過餘額')||message.includes('balance limit')))return t('insufficient');if((message.includes('請先完成')||message.includes('finish the current round')))return t('finishFirst');if(message.includes('請先開始'))return t('startFirst');if(message.includes('跳過上限'))return t('skipLimit');console.warn(message);return t('failed');}
+function errorMessage(message){if(message.includes('XXXTreme wagers'))return t('extremeWagerLimit');if(message.includes('Debt wagers'))return t('debtWagerLimit');if(message.includes('Insufficient balance'))return t('insufficient');if((message.includes('總下注不能超過餘額')||message.includes('balance limit')))return t('insufficient');if((message.includes('請先完成')||message.includes('finish the current round')))return t('finishFirst');if(message.includes('請先開始'))return t('startFirst');if(message.includes('跳過上限'))return t('skipLimit');console.warn(message);return t('failed');}
