@@ -106,4 +106,18 @@ async function checkAutoSpins(){
   const recovery=vm.createContext({busy:false,autoLeft:3,autoRun:4,lockControls(){},console:{warn(){}},toast(){},t:key=>key,api:async()=>({state:{pending:{phase:'choice'}}}),renderState(){}});vm.runInContext(appSource.slice(appSource.indexOf('async function action('),appSource.indexOf('function renderBetLabels('))+';this.run=action;',recovery);await recovery.run(async()=>{throw Error('offline');});assert.equal(recovery.autoLeft,0);assert.equal(recovery.autoRun,5);assert.equal(recovery.busy,false);checks+=3;
   model.pending=null;spins=0;polls=0;autoContext.spinRound=async()=>{spins++;model.pending={phase:'choice'};};autoContext.delay=async ms=>{if(ms===50){polls++;model.pending=null;model.completed_rounds++;}else if(ms===300)await autoContext.toggle();};await autoContext.toggle();assert.equal(spins,1);assert.equal(polls,1);assert.equal(model.pending,null);checks+=3;
 }
+// Ape activation requires a continuous six-second hold and can be cancelled.
+let heldCallback=null,holdDelay=null,apePrompts=0;
+const apeState={degenerate_mode:true,ape_mode:false,pending:null};
+const holdContext=vm.createContext({apeHold:null,busy:false,autoLeft:0,state:apeState,setTimeout:(fn,ms)=>{heldCallback=fn;holdDelay=ms;return 1;},clearTimeout:()=>{heldCallback=null;},$:()=>({showModal:()=>apePrompts++})});
+vm.runInContext(appSource.slice(appSource.indexOf('function cancelApeHold('),appSource.indexOf('async function extremeAutoSpin('))+';this.start=startApeHold;this.cancel=cancelApeHold;',holdContext);
+holdContext.start();assert.equal(holdDelay,6000);assert.equal(apePrompts,0);heldCallback();assert.equal(apePrompts,1);checks+=3;
+holdContext.start();holdContext.cancel();assert.equal(heldCallback,null);checks++;
+for(const field of ['ape_mode','pending']){apeState[field]=true;holdContext.start();assert.equal(heldCallback,null);apeState[field]=false;checks++;}
+apeState.degenerate_mode=false;holdContext.start();assert.equal(heldCallback,null);checks++;
+apeState.degenerate_mode=true;holdContext.start();holdContext.busy=true;heldCallback();assert.equal(apePrompts,1);checks++;
+const budget=vm.createContext({state:{balance:'6000',degenerate_mode:true,ape_mode:false,balance_floor:'-30000'},cost:6000n,wagerCost:()=>budget.cost});
+vm.runInContext(appSource.split('\n').find(line=>line.startsWith('function wagerProblem('))+';this.problem=wagerProblem;',budget);
+assert.equal(budget.problem(),null);budget.cost=6010n;assert.equal(budget.problem(),'debtWagerLimit');budget.state.balance='-30000';budget.cost=10n;assert.equal(budget.problem(),'autoStoppedFunds');budget.state.ape_mode=true;budget.state.balance_floor=null;assert.equal(budget.problem(),null);budget.cost=5000n;assert.equal(budget.problem(),null);budget.cost=5010n;assert.equal(budget.problem(),'debtWagerLimit');checks+=6;
+const durationContext=vm.createContext({});vm.runInContext(appSource.split('\n').find(line=>line.startsWith('const extremeDurations='))+';this.durations=extremeDurations;',durationContext);assert.deepEqual({...durationContext.durations},{100:2000,250:5000,500:10000,1000:20000,2000:40000});checks++;
 checkAutoSpins().then(()=>console.log(`${checks} localization, keyboard, reels, countdown, auto-spin and chart checks passed.`)).catch(error=>{console.error(error);process.exitCode=1;});

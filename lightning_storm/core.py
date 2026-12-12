@@ -115,7 +115,8 @@ CREATE TABLE session (
     model_version TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('active','closed')),
     balance_floor TEXT NOT NULL DEFAULT '0', degenerate_activated_at TEXT,
     temporary INTEGER NOT NULL DEFAULT 0,
-    achievement_stars INTEGER NOT NULL DEFAULT 0, debt_limit TEXT NOT NULL DEFAULT '30000'
+    achievement_stars INTEGER NOT NULL DEFAULT 0, debt_limit TEXT NOT NULL DEFAULT '30000',
+    ape_activated_at TEXT
 );
 CREATE TABLE rounds (
     sequence INTEGER PRIMARY KEY, request_id TEXT NOT NULL UNIQUE,
@@ -181,7 +182,20 @@ class Session:
     def balance_floor(self):
         with self._lock:
             self._require_open()
-            return int(self._db.execute('SELECT balance_floor FROM session').fetchone()[0])
+            row=self._db.execute('SELECT balance_floor,ape_activated_at FROM session').fetchone()
+            return None if row['ape_activated_at'] else int(row['balance_floor'])
+
+    @property
+    def degenerate_mode(self):
+        with self._lock:
+            self._require_open()
+            return int(self._db.execute('SELECT balance_floor FROM session').fetchone()[0])<0
+
+    @property
+    def ape_mode(self):
+        with self._lock:
+            self._require_open()
+            return bool(self._db.execute('SELECT ape_activated_at FROM session').fetchone()[0])
 
     def enable_degenerate(self):
         with self._lock:
@@ -189,6 +203,24 @@ class Session:
             with self._db:
                 self._db.execute("UPDATE session SET balance_floor='-' || debt_limit,degenerate_activated_at=COALESCE(degenerate_activated_at,?)",
                                  (datetime.now().astimezone().isoformat(),))
+
+    def enable_ape(self):
+        with self._lock:
+            self._require_open()
+            if not self.degenerate_mode:raise ValueError('Ape Mode requires degenerate mode')
+            with self._db:
+                self._db.execute('UPDATE session SET ape_activated_at=COALESCE(ape_activated_at,?)',
+                                 (datetime.now().astimezone().isoformat(),))
+
+    def validate_bet(self, cost):
+        with self._lock:
+            self._require_open()
+            integer(cost,'bet cost',1)
+            remaining=self.balance-cost
+            if self.degenerate_mode and remaining<0 and cost>5000:
+                raise ValueError('Debt wagers cannot exceed 5000 PTS')
+            floor=self.balance_floor
+            if floor is not None and remaining<floor:raise ValueError('Insufficient balance')
 
     @property
     def balance(self):
@@ -237,8 +269,7 @@ class Session:
                     raise ValueError('A participating player requires a resolved bonus choice')
                 payout = effective*(resolved.multiplier or 0)
             before = self.balance
-            if not skipped and before-cost < self.balance_floor:
-                raise ValueError('Insufficient balance')
+            if not skipped:self.validate_bet(cost)
             after = before-cost+payout
             # No monetary cap: only the final bonus multiplier has a game-specific cap.
             with self._db:
@@ -279,6 +310,9 @@ def read_session(path):
         session['temporary'] = bool(session.get('temporary',False))
         session['achievement_stars'] = int(session.get('achievement_stars',0))
         session['debt_limit'] = int(session.get('debt_limit',30000))
+        session['ape_activated_at'] = session.get('ape_activated_at')
+        session['ape_mode'] = bool(session['ape_activated_at'])
+        if session['ape_mode']:session['balance_floor']=None
         for name in ('starting_balance', 'balance'):
             session[name] = int(session[name])
         records = [record_dict(row) for row in db.execute('SELECT * FROM rounds ORDER BY sequence')]

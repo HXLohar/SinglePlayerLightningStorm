@@ -23,6 +23,7 @@ def multiplier(record):
 def eligible(rule, target, history, mode):
     record=history[-1]
     result=record['payload']['result'];wheel=result['wheel'];details=result['details']
+    if details.get('ape_mode'):return False
     paid=not record['skipped'];playing=participated(record);value=multiplier(record)
     def consecutive(count, predicate):
         return len(history)>=count and all(predicate(r) for r in history[-count:])
@@ -182,12 +183,14 @@ class Achievements:
             except (ValueError,OSError,sqlite3.DatabaseError,TypeError,KeyError):continue
         for name,archive in sorted(archives,key=lambda item:item[1]['session']['created_at']):
             activation=archive['session'].get('degenerate_activated_at')
+            ape_activation=archive['session'].get('ape_activated_at')
             if activation:new.extend(self.unlock({'degenerate'},activation,name))
             history=[]
             settled_low=archive['session']['starting_balance']
             for record in archive['rounds']:
                 history.append(record);history=history[-10:]
-                record['payload']['result']['details'].setdefault('balance_floor',archive['session']['balance_floor'])
+                record['payload']['result']['details'].setdefault('balance_floor',archive['session']['balance_floor'] if archive['session']['balance_floor'] is not None else -archive['session']['debt_limit'])
+                record['payload']['result']['details'].setdefault('ape_mode',bool(ape_activation and datetime.fromisoformat(record['settled_at'])>=datetime.fromisoformat(ape_activation)))
                 record['payload']['result']['details'].setdefault('settled_low_before',settled_low)
                 mode=record['payload']['result']['details'].get('degenerate_mode',bool(activation and datetime.fromisoformat(record['settled_at'])>=datetime.fromisoformat(activation)))
                 new.extend(self.record(history,mode,name))

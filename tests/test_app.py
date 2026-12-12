@@ -74,13 +74,15 @@ class AppTests(unittest.TestCase):
         enabled=self.api.enable_degenerate()['state']
         self.assertEqual((enabled['achievement_stars'],enabled['session_achievement_stars'],enabled['debt_limit'],enabled['balance_floor']),(4,3,'31500','-31500'))
         self.model.bonus=None
-        self.api.start_round('debt',asdict(Bets.from_numbers({1:4225},base_bet=10)))
-        ended=self.settle('debt')['state']
+        for i in range(9):
+            request=f'debt-{i}'
+            self.assertTrue(self.api.start_round(request,asdict(Bets.from_numbers({1:500 if i<8 else 225},base_bet=10)))['ok'])
+            ended=self.settle(request)['state']
         self.assertEqual(ended['balance'],'-31500')
         self.assertEqual(ended['last_round']['payload']['result']['details']['balance_floor'],-31500)
         self.assertTrue(next(row for row in self.api.get_achievements()['achievements'] if row['id']=='super_degenerate')['unlocked_at'])
         following=self.api.new_game()['state']
-        self.assertEqual((following['session_achievement_stars'],following['balance'],following['debt_limit']),(7,'11750','33500'))
+        self.assertEqual((following['session_achievement_stars'],following['balance'],following['debt_limit']),(11,'12750','35500'))
 
     def test_closed_temporary_cleanup_recovers_achievements_first(self):
         orphan=Session(self.temp.name,temporary=True)
@@ -155,13 +157,17 @@ class AppTests(unittest.TestCase):
         self.assertFalse(self.api.start_round('normal',wager)['ok'])
         self.assertEqual(self.model.draws,0)
         self.assertTrue(self.api.enable_degenerate()['state']['degenerate_mode'])
+        wager=asdict(Bets.from_numbers({1:500},base_bet=10))
+        for i in range(7):
+            self.api.start_round(f'credit-{i}',wager)
+            self.settle(f'credit-{i}')
         state=self.api.start_round('credit',wager)['state']
         self.assertEqual(state['balance'],'-30000')
         self.assertFalse(self.api.enable_degenerate()['ok'])
         state=self.settle('credit')['state']
         self.assertEqual(state['balance'],'-30000')
         self.assertFalse(self.api.start_round('too-far',asdict(Bets.from_numbers({1:1},base_bet=10)))['ok'])
-        self.assertEqual(self.model.draws,1)
+        self.assertEqual(self.model.draws,8)
         self.assertTrue(self.api.start_round('skip-debt',wager,True)['ok'])
         self.assertEqual(self.settle('skip-debt')['state']['balance'],'-30000')
         self.assertFalse(self.api.new_game()['state']['degenerate_mode'])

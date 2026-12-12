@@ -1,0 +1,186 @@
+from contextlib import closing
+from dataclasses import asdict
+import tempfile
+import unittest
+
+from lightning_storm.app import GameAPI
+from lightning_storm.achievements import Achievements, eligible
+from lightning_storm.bonuses import hot_spot, lightning_storm
+from lightning_storm.core import Bets, ResolvedRound, Session, WheelResult, read_session
+from lightning_storm.statistics import summarize
+from test_app import FixedModel
+
+
+class ApeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.model=FixedModel()
+        self.api=GameAPI(self.temp.name,model=self.model,seed=42)
+        self.api.new_game()
+        self.bet=asdict(Bets.from_numbers({1:1},base_bet=10))
+
+    def tearDown(self):
+        self.api._close()
+        self.temp.cleanup()
+
+    def activate(self):
+        self.assertTrue(self.api.enable_degenerate()['ok'])
+        response=self.api.enable_ape()
+        self.assertTrue(response['ok'],response)
+        return response['state']
+
+    def test_activation_requires_degenerate_and_idle_and_resets(self):
+        self.assertFalse(self.api.enable_ape()['ok'])
+        self.api.enable_degenerate()
+        self.api.start_round('pending',self.bet)
+        self.assertFalse(self.api.enable_ape()['ok'])
+        self.api.reveal_wheel('pending');self.api.complete_round('pending')
+        active=self.api.enable_ape()['state']
+        self.assertTrue(active['ape_mode'] and active['degenerate_mode'])
+        self.assertIsNone(active['balance_floor'])
+        self.assertFalse(self.api.enable_degenerate()['ok'])
+        saved=read_session(self.api._session.path)['session']
+        self.assertTrue(saved['ape_mode'] and saved['ape_activated_at'])
+        self.assertIsNone(saved['balance_floor'])
+        fresh=self.api.new_game()['state']
+        self.assertFalse(fresh['ape_mode'] or fresh['degenerate_mode'])
+        self.assertEqual(fresh['balance_floor'],'0')
+
+    def test_shared_debt_wager_limit_is_checked_before_payout(self):
+        for ape in (False,True):
+            with self.subTest(ape=ape),Session(self.temp.name) as session:
+                session.enable_degenerate()
+                if ape:session.enable_ape()
+                session.validate_bet(10000)
+                with self.assertRaisesRegex(ValueError,'5000'):session.validate_bet(10001)
+                session.record_round('zero',Bets.from_numbers({1:1000},base_bet=10),ResolvedRound(WheelResult()))
+                with self.assertRaisesRegex(ValueError,'5000'):
+                    session.record_round('large-win',Bets.from_numbers({1:501},base_bet=10),ResolvedRound(WheelResult(1,'Fireball'),10000))
+                self.assertEqual(session.balance,0)
+                for i in range(6):session.record_round(f'debt-{i}',Bets.from_numbers({1:500},base_bet=10),ResolvedRound(WheelResult()))
+                self.assertEqual(session.balance,-30000)
+                if ape:
+                    session.record_round('unlimited',Bets.from_numbers({1:500},base_bet=10),ResolvedRound(WheelResult()))
+                    self.assertEqual(session.balance,-35000)
+                else:
+                    with self.assertRaisesRegex(ValueError,'balance'):session.validate_bet(10)
+
+    def test_extreme_batch_keeps_all_rounds_and_is_idempotent(self):
+        self.activate()
+        wager=asdict(Bets.from_numbers({1:500},base_bet=10))
+        response=self.api.extreme_auto_spin('batch',wager,100)
+        self.assertTrue(response['ok'],response)
+        summary=response['summary']
+        self.assertEqual((summary['completed'],summary['total_bet'],summary['payout'],summary['net']),(100,500000,0,-500000))
+        self.assertEqual((summary['balance_before'],summary['balance_after']),(10000,-490000))
+        self.assertEqual((summary['first_sequence'],summary['last_sequence']),(1,100))
+        self.assertEqual(sum(summary['outcomes'].values()),100)
+        self.assertEqual(summary['outcomes']['Leaf'],100)
+        self.assertIsNone(summary['stopped_reason'])
+        self.assertFalse(response['state']['pending'])
+        archive=read_session(self.api._session.path)
+        self.assertTrue(all(r['payload']['result']['details']['ape_mode'] for r in archive['rounds']))
+        stats=summarize(archive)
+        self.assertEqual((stats['rounds'],len(stats['balance_series'])),(100,101))
+        self.assertEqual(stats['ending_balance'],'-490000')
+        self.assertEqual(self.api.extreme_auto_spin('batch',wager,100),response)
+        self.assertEqual(self.model.draws,100)
+        self.assertFalse(self.api.extreme_auto_spin('batch',self.bet,100)['ok'])
+        self.assertFalse(self.api.extreme_auto_spin('batch',wager,250)['ok'])
+
+    def test_every_batch_size_and_invalid_requests(self):
+        self.assertFalse(self.api.extreme_auto_spin('locked',self.bet,100)['ok'])
+        self.activate()
+        for rounds in (100,250,500,1000,2000):
+            response=self.api.extreme_auto_spin(str(rounds),self.bet,rounds)
+            self.assertTrue(response['ok'],response)
+            self.assertEqual(response['summary']['completed'],rounds)
+        self.assertEqual(self.api.get_state()['state']['completed_rounds'],3850)
+        before=self.model.draws
+        for rounds in (10,99,101,2001,True,'100'):
+            self.assertFalse(self.api.extreme_auto_spin('invalid',self.bet,rounds)['ok'])
+        self.assertFalse(self.api.extreme_auto_spin('',self.bet,100)['ok'])
+        self.assertFalse(self.api.extreme_auto_spin('empty',asdict(Bets()),100)['ok'])
+        self.assertFalse(self.api.extreme_auto_spin('too-big',asdict(Bets.from_numbers({1:501},base_bet=10)),100)['ok'])
+        self.assertEqual(self.model.draws,before)
+
+    def test_batch_stops_before_invalid_debt_wager_without_losing_completed_round(self):
+        self.activate()
+        wager=asdict(Bets.from_numbers({1:600},base_bet=10))
+        response=self.api.extreme_auto_spin('stop',wager,100)
+        self.assertTrue(response['ok'],response)
+        self.assertEqual(response['summary']['completed'],1)
+        self.assertEqual(response['summary']['balance_after'],4000)
+        self.assertIn('5000',response['summary']['stopped_reason'])
+        self.assertIsNone(response['state']['pending'])
+        self.assertEqual(self.model.draws,1)
+        self.assertEqual(self.api.extreme_auto_spin('stop',wager,100),response)
+
+    def test_choice_bonuses_are_random_and_saved_with_full_boards(self):
+        self.activate()
+        for index,bonus in enumerate((hot_spot([3]*108,[r*9+c for r in range(3) for c in range(3)]),
+                lightning_storm([400,30,50,200,15,20,100,10],[2,3,5],[([0],2),([7],None),([1],0)]))):
+            self.model.bonus=bonus
+            result=self.api.extreme_auto_spin(f'choices-{index}',self.bet,100)
+            self.assertTrue(result['ok'],result)
+            records=read_session(self.api._session.path)['rounds'][-100:]
+            choices=set()
+            for record in records:
+                details=record['payload']['result']['details']
+                choices.add(details['choice'])
+                self.assertEqual(details['choice_method'],'random')
+                self.assertEqual(record['payout'],10*bonus.options[details['choice']])
+                self.assertEqual(len(details['options']),len(bonus.options))
+                self.assertTrue(details['metadata'])
+            self.assertGreater(len(choices),1)
+
+    def test_ape_disables_all_achievements_including_recovery_and_skips(self):
+        self.activate()
+        self.model.bonus=None
+        self.api.extreme_auto_spin('losses',self.bet,100)
+        self.model.bonus=hot_spot([5000]*108,[r*9+c for r in range(3) for c in range(3)],boost=50)
+        self.api.extreme_auto_spin('wins',self.bet,100)
+        self.api.start_round('skip-win',self.bet,True)
+        self.api.reveal_wheel('skip-win');self.api.complete_round('skip-win')
+        store=Achievements(self.temp.name)
+        self.assertEqual({r['id'] for r in store.public() if r['unlocked_at']},{'degenerate'})
+        store.reconcile()
+        self.assertEqual({r['id'] for r in store.public() if r['unlocked_at']},{'degenerate'})
+        record=read_session(self.api._session.path)['rounds'][-1]
+        for rule in store.catalog:
+            self.assertFalse(eligible(rule['rule'],rule['target'],[record]*10,True),rule['id'])
+        self.assertEqual(next(r for r in store.public() if r['id']=='leaf_10')['stars'],5)
+
+    def test_legacy_archives_without_ape_column_stay_read_only_and_finite(self):
+        import hashlib
+        import sqlite3
+        with Session(self.temp.name) as session:
+            session.enable_degenerate();path=session.path
+        with closing(sqlite3.connect(path)) as db:
+            with db:db.execute('ALTER TABLE session DROP COLUMN ape_activated_at')
+        before=hashlib.sha256(path.read_bytes()).hexdigest()
+        saved=read_session(path)['session']
+        self.assertFalse(saved['ape_mode'])
+        self.assertIsNone(saved['ape_activated_at'])
+        self.assertEqual(saved['balance_floor'],-30000)
+        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),before)
+
+    def test_normal_ape_rounds_and_skips_cannot_unlock_achievements(self):
+        self.activate()
+        self.model.bonus=hot_spot([5000]*108,[r*9+c for r in range(3) for c in range(3)],boost=50)
+        for skipped in (False,True):
+            request=f'normal-{skipped}'
+            self.assertTrue(self.api.start_round(request,self.bet,skipped)['ok'])
+            response=self.api.reveal_wheel(request)
+            if response['state']['pending']['phase']=='choice':self.api.choose(request,0,'random')
+            result=self.api.complete_round(request)
+            self.assertTrue(result['ok'],result)
+            self.assertTrue(result['state']['last_round']['payload']['result']['details']['ape_mode'])
+        self.assertEqual({r['id'] for r in self.api.get_achievements()['achievements'] if r['unlocked_at']},{'degenerate'})
+
+    def test_cold_recovery_uses_mode_timestamp_for_core_only_rounds(self):
+        with Session(self.temp.name) as session:
+            session.enable_degenerate();session.enable_ape()
+            session.record_round('raw',Bets.from_numbers({1:1},base_bet=10),ResolvedRound(WheelResult(1,'Fireball',50),10000))
+        store=Achievements(self.temp.name);store.reconcile()
+        self.assertEqual({r['id'] for r in store.public() if r['unlocked_at']},{'degenerate'})

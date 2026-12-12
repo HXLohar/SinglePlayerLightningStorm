@@ -71,7 +71,7 @@ class StatisticsTests(unittest.TestCase):
             self.assertEqual(api.get_round(path.name,4)['record']['skipped'],True)
             self.assertFalse(api.get_round(path.name,999)['ok'])
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),digest)
-            self.assertEqual(api.get_state()['state']['balance'],'13250')
+            self.assertEqual(api.get_state()['state']['balance'],'12750')
             self.assertEqual(len(api.list_saves()['saves']),2)
             for bad in ('../escape.sqlite',str(path),'missing.sqlite'):
                 self.assertFalse(api.get_history(bad)['ok'])

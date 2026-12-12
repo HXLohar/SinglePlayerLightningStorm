@@ -17,7 +17,7 @@ class CoreTests(unittest.TestCase):
             self.assertEqual((session.starting_balance,session.balance,session.debt_limit),(10750,10750,31500))
             self.assertEqual(session.balance_floor,0)
             session.enable_degenerate()
-            session.record_round('limit',Bets.from_numbers({1:4225},base_bet=10),LEAF)
+            for i in range(9):session.record_round(f'limit-{i}',Bets.from_numbers({1:500 if i<8 else 225},base_bet=10),LEAF)
             self.assertEqual(session.balance,-31500)
             with self.assertRaisesRegex(ValueError,'balance'):
                 session.record_round('over',Bets.from_numbers({1:1},base_bet=10),LEAF)
@@ -97,9 +97,10 @@ class CoreTests(unittest.TestCase):
 
     def test_degenerate_credit_floor_persists_and_skips_work_in_debt(self):
         self.session.enable_degenerate()
-        wager=Bets.from_numbers({1:4000},base_bet=10)
+        wager=Bets.from_numbers({1:500},base_bet=10)
+        for i in range(7):self.session.record_round(f'credit-{i}',wager,LEAF)
         record=self.session.record_round('credit-limit',wager,LEAF)
-        self.assertEqual((record['total_bet'],self.session.balance),(40000,-30000))
+        self.assertEqual((record['total_bet'],self.session.balance),(5000,-30000))
         self.assertEqual(self.session.record_round('credit-limit',wager,LEAF),record)
         with self.assertRaises(ValueError):
             self.session.record_round('over-limit',Bets.from_numbers({1:1},base_bet=10),LEAF)
@@ -111,7 +112,8 @@ class CoreTests(unittest.TestCase):
 
     def test_degenerate_debt_can_be_repaid_by_a_win(self):
         self.session.enable_degenerate()
-        self.session.record_round('loss',Bets.from_numbers({1:1001},base_bet=10),LEAF)
+        self.session.record_round('loss',Bets.from_numbers({1:1000},base_bet=10),LEAF)
+        self.session.record_round('loss-debt',Bets.from_numbers({1:1},base_bet=10),LEAF)
         win=ResolvedRound(WheelResult(1,'Fireball'),30)
         self.session.record_round('win',Bets.from_numbers({1:1},base_bet=10),win)
         self.assertEqual(self.session.balance,280)

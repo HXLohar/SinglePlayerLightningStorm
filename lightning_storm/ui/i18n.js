@@ -3,6 +3,13 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='zh-Hans';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
+  apeMode:["猩猩模式", "猩猩模式", "Ape Mode", "Ape Mode"],
+  apePrompt:["激活猩猩模式？可无限负债，但扣款后余额为负的回合总成本不能超过 5,000 PTS。激活后无法解锁任何成就，并解锁超极限自动旋转。新游戏恢复普通模式。", "啟用猩猩模式？可無限負債，但扣款後餘額為負的回合總成本不能超過 5,000 PTS。啟用後無法解鎖任何成就，並解鎖超極限自動旋轉。新遊戲恢復普通模式。", "Activate Ape Mode? Debt is unlimited, but any wager leaving a negative balance must cost no more than 5,000 PTS. Achievements are disabled and XXXTreme Auto Spin is unlocked. New games start in normal mode.", "¿Activar Ape Mode? La deuda es ilimitada, pero una apuesta que deje el saldo en negativo no puede costar más de 5,000 PTS. Se desactivan los logros y se desbloquea XXXTreme Auto Spin. Las partidas nuevas comienzan en modo normal."],
+  extremeAuto:["超极限自动旋转", "超極限自動旋轉", "XXXTreme Auto Spin", "XXXTreme Auto Spin"],
+  extremeCount:["{count} 回合 · {seconds}秒", "{count} 回合 · {seconds}秒", "{count} rounds · {seconds}s", "{count} rondas · {seconds}s"],
+  batchCompleted:["已完成 {count} / {total} 回合", "已完成 {count} / {total} 回合", "Completed {count} / {total} rounds", "Completadas {count} / {total} rondas"],
+  debtWagerLimit:["扣款后余额为负时，回合总成本不能超过 5,000 PTS。", "扣款後餘額為負時，回合總成本不能超過 5,000 PTS。", "A wager leaving a negative balance cannot cost more than 5,000 PTS.", "Una apuesta que deje el saldo en negativo no puede costar más de 5,000 PTS."],
+
   autoRoundsTitle:['自动旋转回合数','自動旋轉回合數','Auto-spin rounds','Rondas de giro automático'],
   newGameFunding:['已解锁 {stars}★ · 下局开局 {bankroll} PTS · 退化负债上限 {debt} PTS','已解鎖 {stars}★ · 下局開局 {bankroll} PTS · 退化負債上限 {debt} PTS','Unlocked: {stars}★ · Next bankroll: {bankroll} PTS · Degenerate debt limit: {debt} PTS','Desbloqueadas: {stars}★ · Próximo saldo: {bankroll} PTS · Límite de deuda: {debt} PTS'],
   starFundingRule:['每星增加250 PTS开局资金及500 PTS退化额度，新游戏生效。','每星增加250 PTS開局資金及500 PTS退化額度，新遊戲生效。','Each star adds 250 PTS to the starting bankroll and 500 PTS to the debt limit, effective next game.','Cada estrella añade 250 PTS al saldo inicial y 500 PTS al límite de deuda, a partir de la próxima partida.'],
@@ -29,7 +36,7 @@ const messages={
   returnDistribution:['回合支付分布','回合支付分佈','Round return distribution','Distribución del retorno por ronda'],
   returnDistributionHelp:['按每回合总奖金 ÷ 总成本分组，不含跳过回合。','按每回合總獎金 ÷ 總成本分組，不含跳過回合。','Total payout divided by total round cost; skipped rounds excluded.','Premio total dividido entre coste total de la ronda; sin rondas saltadas.'],
   degenerate:['退化模式','退化模式','Degenerate mode','Modo degenerado'],
-  degeneratePrompt:['激活本存档的退化模式？激活后最低余额为 {limit} PTS；新游戏恢复普通模式。','啟用本存檔的退化模式？啟用後最低餘額為 {limit} PTS；新遊戲恢復普通模式。','Enable degenerate mode for this save? Your minimum balance will be {limit} PTS. New games start in normal mode.','¿Activar el modo degenerado en esta partida? El saldo mínimo será de {limit} PTS. Las partidas nuevas comienzan en modo normal.'],
+  degeneratePrompt:['激活本存档的退化模式？激活后最低余额为 {limit} PTS；若扣款后余额为负，每回合成本最多 5,000 PTS；新游戏恢复普通模式。','啟用本存檔的退化模式？啟用後最低餘額為 {limit} PTS；若扣款後餘額為負，每回合成本最多 5,000 PTS；新遊戲恢復普通模式。','Enable degenerate mode for this save? Your minimum balance will be {limit} PTS. Wagers leaving a negative balance are limited to 5,000 PTS. New games start in normal mode.','¿Activar el modo degenerado en esta partida? El saldo mínimo será de {limit} PTS. Las apuestas que dejen el saldo en negativo se limitan a 5,000 PTS. Las partidas nuevas comienzan en modo normal.'],
   activate:['激活','啟用','Activate','Activar'],
   cancel:['取消','取消','Cancel','Cancelar'],
   randomPick:['机选','機選','Random pick','Elección aleatoria'],
@@ -200,4 +207,4 @@ const messages={
 };
 function t(key,values={}){const row=messages[key];if(!row)throw Error('Missing translation: '+key);return row[languages.indexOf(language)].replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??''));}
 function translateStatic(){document.documentElement.lang=language;document.title=t('appTitle');document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));document.querySelectorAll('[data-i18n-aria]').forEach(el=>el.setAttribute('aria-label',t(el.dataset.i18nAria)));}
-function errorMessage(message){if((message.includes('總下注不能超過餘額')||message.includes('balance limit')))return t('insufficient');if((message.includes('請先完成')||message.includes('finish the current round')))return t('finishFirst');if(message.includes('請先開始'))return t('startFirst');if(message.includes('跳過上限'))return t('skipLimit');console.warn(message);return t('failed');}
+function errorMessage(message){if(message.includes('Debt wagers'))return t('debtWagerLimit');if(message.includes('Insufficient balance'))return t('insufficient');if((message.includes('總下注不能超過餘額')||message.includes('balance limit')))return t('insufficient');if((message.includes('請先完成')||message.includes('finish the current round')))return t('finishFirst');if(message.includes('請先開始'))return t('startFirst');if(message.includes('跳過上限'))return t('skipLimit');console.warn(message);return t('failed');}

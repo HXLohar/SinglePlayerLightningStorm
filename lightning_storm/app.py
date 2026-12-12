@@ -74,6 +74,7 @@ class GameAPI:
         self._recent = []
         self._window = None
         self._requests = {}
+        self._extreme_requests = {}
         self._achievements = Achievements(self._directory)
         self._achievement_events = self._achievements.reconcile()
         # Only closed files are safe to remove: another app may own an active temporary.
@@ -102,13 +103,14 @@ class GameAPI:
                                            'payload':{'result':asdict(resolved),'bets':asdict(p['bets'])}}
         return {'state': {'active': self._session is not None, 'pending': pending,
                           'language':self._language,
-                          'degenerate_mode': bool(self._session and self._session.balance_floor < 0),
+                          'degenerate_mode': bool(self._session and self._session.degenerate_mode),
+                          'ape_mode':bool(self._session and self._session.ape_mode),
                           'achievement_count':self._achievements.count,
                           'achievement_stars':stars,
                           'session_achievement_stars':self._session.achievement_stars if self._session else stars,
                           'starting_balance':str(self._session.starting_balance if self._session else 10000+250*stars),
                           'debt_limit':str(self._session.debt_limit if self._session else 30000+500*stars),
-                          'balance_floor':str(self._session.balance_floor if self._session else 0),
+                          'balance_floor':None if self._session and self._session.ape_mode else str(self._session.balance_floor if self._session else 0),
                           'next_starting_balance':str(10000+250*stars),
                           'next_debt_limit':str(30000+500*stars),
                           'achievement_total':len(self._achievements.catalog),
@@ -153,6 +155,7 @@ class GameAPI:
         self._session = Session(self._directory, model_version=self._model.version,temporary=True,
                                 achievement_stars=stars)
         self._last, self._requests = None, {}
+        self._extreme_requests = {}
         self._settled_low = self._session.balance
         self._recent = []
         self._achievement_rounds = []
@@ -162,10 +165,60 @@ class GameAPI:
     def enable_degenerate(self):
         if not self._session or self._pending:
             raise ValueError('Please finish the current round before enabling this mode')
+        if self._session.ape_mode:raise ValueError('Ape Mode is already active')
         self._session.enable_degenerate()
         archive=read_session(self._session.path)
         self._achievement_events.extend(self._achievements.unlock({'degenerate'},archive['session']['degenerate_activated_at'],self._session.path.name))
         return self._state()
+
+    @bridge
+    def enable_ape(self):
+        if not self._session or self._pending:
+            raise ValueError('Please finish the current round before enabling this mode')
+        self._session.enable_ape()
+        return self._state()
+
+    @bridge
+    def extreme_auto_spin(self, request_id, payload, rounds):
+        if not self._session or not self._session.ape_mode:
+            raise ValueError('XXXTreme Auto Spin requires Ape Mode')
+        if not isinstance(request_id,str) or not 1<=len(request_id)<=96:
+            raise ValueError('Invalid batch request')
+        integer(rounds,'batch rounds',100,2000)
+        if rounds not in (100,250,500,1000,2000):raise ValueError('Invalid batch rounds')
+        bets=parse_bets(payload)
+        signature=canonical({'bets':asdict(bets),'rounds':rounds})
+        previous=self._extreme_requests.get(request_id)
+        if previous:
+            if previous['signature']!=signature:raise ValueError('Batch ID already used')
+            return {**self._state(),'summary':previous['summary']}
+        if self._pending:raise ValueError('Please finish the current round before starting a batch')
+        self._session.validate_bet(bets.cost)
+        summary={'requested':rounds,'completed':0,'balance_before':self._session.balance,
+                 'total_bet':0,'payout':0,'outcomes':{name:0 for name in ('Leaf','BatteryCharger','MonsterMash','Fireball','HotSpot','StormBonus')},
+                 'stopped_reason':None,'first_sequence':None,'last_sequence':None}
+        for index in range(rounds):
+            try:
+                self._start_round(f'extreme:{request_id}:{index}',payload)
+                p=self._pending
+                p['choice']=p['fallback_choice']
+                p['choice_method']='random' if p['bonus'] and len(p['bonus'].options)>1 else 'automatic'
+                p['phase']='bonus'
+                self._finish(p['choice'])
+            except (ValueError,OSError,sqlite3.DatabaseError) as exc:
+                summary['stopped_reason']=str(exc)
+                break
+            record=self._last
+            summary['completed']+=1
+            summary['total_bet']+=record['total_bet']
+            summary['payout']+=record['payout']
+            summary['outcomes'][record['payload']['result']['wheel']['bonus'] or 'Leaf']+=1
+            if summary['first_sequence'] is None:summary['first_sequence']=record['sequence']
+            summary['last_sequence']=record['sequence']
+        summary['balance_after']=self._session.balance
+        summary['net']=summary['payout']-summary['total_bet']
+        self._extreme_requests[request_id]={'signature':signature,'summary':summary}
+        return {**self._state(),'summary':summary}
 
     @bridge
     def get_achievements(self):
@@ -173,6 +226,10 @@ class GameAPI:
 
     @bridge
     def start_round(self, request_id, payload, skipped=False):
+        self._start_round(request_id,payload,skipped)
+        return self._state()
+
+    def _start_round(self, request_id, payload, skipped=False):
         if not self._session:
             raise ValueError('請先開始新遊戲。')
         if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128 or type(skipped) is not bool:
@@ -182,14 +239,13 @@ class GameAPI:
         if request_id in self._requests:
             if self._requests[request_id]['signature'] != signature:
                 raise ValueError('回合編號已使用。')
-            return self._state()
+            return
         if self._pending:
             raise ValueError('請先完成目前回合與 Bonus 過程。')
         if skipped:
             if not self._session.can_skip():
                 raise ValueError('已達跳過上限：連續 5 回合或任意 20 回合內 10 次。')
-        elif bets.cost <= 0 or self._session.balance-bets.cost < self._session.balance_floor:
-            raise ValueError('Bet must be positive and remain within the balance limit')
+        else:self._session.validate_bet(bets.cost)
         wheel, bonus, assignments = self._model.draw()
         self._features = tuple(getattr(self._model,'symbols',self._features))
         self._numbers = tuple(getattr(self._model,'number_order',range(1,21)))
@@ -200,7 +256,7 @@ class GameAPI:
                          'number_order':self._numbers,
                          'fallback_choice': self._choices.randrange(len(bonus.options)) if bonus else None,
                          'choice_method':'automatic'}
-        return self._state()
+        return
 
     @bridge
     def reveal_wheel(self, request_id):
@@ -232,8 +288,9 @@ class GameAPI:
             for i,units in enumerate(p['bets'].numbers)]
         result.details['automatic_choice_on_close'] = automatic
         result.details['choice_method'] = p['choice_method']
-        result.details['degenerate_mode'] = self._session.balance_floor < 0
+        result.details['degenerate_mode'] = self._session.degenerate_mode
         result.details['balance_floor'] = self._session.balance_floor
+        result.details['ape_mode'] = self._session.ape_mode
         # Streak history keeps ten rounds; this settled minimum covers the whole save.
         result.details['settled_low_before'] = self._settled_low
         if not self._last:
@@ -251,7 +308,8 @@ class GameAPI:
         self._last, self._pending = record, None
         self._settled_low=min(self._settled_low,record['balance_after'])
         self._achievement_rounds=(self._achievement_rounds+[record])[-10:]
-        self._achievement_events.extend(self._achievements.record(self._achievement_rounds,self._session.balance_floor < 0,self._session.path.name))
+        if not self._session.ape_mode:
+            self._achievement_events.extend(self._achievements.record(self._achievement_rounds,self._session.degenerate_mode,self._session.path.name))
 
     @bridge
     def choose(self, request_id, choice, method='manual'):

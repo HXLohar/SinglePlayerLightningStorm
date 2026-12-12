@@ -254,7 +254,7 @@ class AchievementTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with Session(directory,achievement_stars=2) as session:
                 session.enable_degenerate()
-                session.record_round('before-limit',Bets.from_numbers({1:4050},base_bet=10),ResolvedRound(WheelResult()))
+                for i in range(9):session.record_round(f'before-limit-{i}',Bets.from_numbers({1:500 if i<8 else 50},base_bet=10),ResolvedRound(WheelResult()))
                 store=Achievements(directory);store.reconcile()
                 self.assertFalse(next(row for row in store.public() if row['id']=='super_degenerate')['unlocked_at'])
                 session.record_round('limit',Bets.from_numbers({1:100},base_bet=10),ResolvedRound(WheelResult()))

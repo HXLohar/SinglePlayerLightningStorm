@@ -115,3 +115,10 @@ body:has(#play-view:not([hidden])){overflow:hidden}#play-view{--play-height:calc
 .funding-preview{font-size:14px;line-height:1.8;margin:24px 0 8px;color:var(--mint)}.funding-rule{font-size:12px;line-height:1.6;color:var(--muted);margin:0}
 
 .auto-controls{display:flex;gap:6px;flex-shrink:0;margin:0 0 6px}.auto-controls>.auto-spin{flex:1;min-width:0;width:auto;margin:0;padding:8px 6px;white-space:nowrap}.auto-more{flex:0 0 38px;width:38px;padding:0;background:#243c55;color:#d4ebff;border-color:#5b85ab;font-size:20px;font-weight:700}#auto-dialog{width:min(450px,90vw)}.auto-round-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.auto-round-options button{padding:18px 8px;font-size:16px}
+
+/* Ape mode and animation-free batches use the existing auto-spin menu. */
+#bankroll-button{touch-action:none;user-select:none}#bankroll-button.ape-active{border-color:#e6b155;color:#ffda83}
+#ape-dialog{max-width:min(560px,90vw)}#ape-dialog p{line-height:1.6}
+#extreme-options{border-top:1px solid var(--edge);margin-top:16px;padding-top:8px}#extreme-round-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+#extreme-progress-dialog,#extreme-summary-dialog{width:min(560px,90vw)}#extreme-progress{width:100%;height:24px;margin-top:24px;accent-color:var(--mint)}#extreme-progress-text{text-align:center;font-variant-numeric:tabular-nums}
+#extreme-summary-dialog{max-height:90vh;overflow:auto}#close-extreme-summary{width:100%;margin-top:16px}.batch-outcomes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:18px}.batch-outcomes>div{text-align:center}.batch-outcomes img{display:block;width:44px;height:44px;object-fit:contain;margin:0 auto 6px}
