@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "console_window": false,
+  "outcomes": [
+    "BadBeat",
+    "BatteryCharger",
+    "Fireball",
+    "HotSpot",
+    "MonsterMash",
+    "StormBonus"
+  ],
+  "ui_ready": true,
+  "renderer": "EdgeChromium",
+  "window": [
+    1050,
+    740
+  ]
+}

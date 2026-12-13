@@ -11,7 +11,7 @@ const announcedAchievements=new Set();
 const extremeDurations={100:2000,250:5000,500:10000,1000:20000,2000:40000,100000:null,1000000:null};
 let apeHold=null;
 const visibleTimelines={best:false,mean:true,worst:false,rtp:false};
-let detailedChart=null;
+let detailedChart=null,chartEveryRound=true;
 let selectedRtp='95.12',chartZoom=null,chartSave=null;
 const money=n=>BigInt(n??0).toLocaleString('en-US');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -42,7 +42,7 @@ function updateWager(){const b=bets(),tenths=b.numbers.reduce((s,n)=>s+BigInt(n)
 }
 function lockControls(){const pending=!!state?.pending||autoLeft>0;document.querySelectorAll('.betting button').forEach(e=>e.disabled=busy||pending);$('language-picker').disabled=busy||pending;$('achievements-button').disabled=busy||pending;document.querySelectorAll('[data-language]').forEach(button=>button.disabled=busy);$('history-tab').disabled=busy||pending;
   $('bankroll-button').disabled=busy||pending||!state?.active;$('enable-degenerate').disabled=busy||pending;$('new-game').disabled=busy||pending;$('halve-bets').disabled=busy||pending||wagerCost()===0n;$('double-bets').disabled=busy||pending||!canDoubleBets();$('spin').disabled=busy||pending||!state?.active||chipBets.every(amount=>amount===0n);$('skip').disabled=busy||autoLeft>0||!state?.can_skip;$('auto-spin').disabled=!autoLeft&&(busy||pending||!state?.active||chipBets.every(amount=>amount===0n));$('auto-spin').textContent=autoLeft?t('stopAuto',{count:autoLeft}):t('autoSpin');$('auto-spin').setAttribute('aria-pressed',String(autoLeft>0));$('auto-more').disabled=autoLeft>0||$('auto-spin').disabled;document.querySelectorAll('[data-choice],[data-random-choice]').forEach(e=>e.disabled=busy);
-  document.querySelectorAll('#history-view select,#open-save,#open-current,#chart-mode,#compress-copy,#chart-reset,[data-round]').forEach(e=>e.disabled=busy);$('open-current').disabled=busy||!state?.completed_rounds;$('prev-page').disabled=busy||historyPage===0;$('next-page').disabled=busy||!historyData||historyPage+1>=historyData.pages;
+  document.querySelectorAll('#history-view select,#open-save,#open-current,#chart-every,#chart-hundred,#compress-copy,#chart-reset,[data-round]').forEach(e=>e.disabled=busy);$('open-current').disabled=busy||!state?.completed_rounds;$('prev-page').disabled=busy||historyPage===0;$('next-page').disabled=busy||!historyData||historyPage+1>=historyData.pages;
 }
 function renderRecent(){const rounds=[...(state?.recent_rounds||[])].slice(-10).reverse();$('recent-rounds').innerHTML=rounds.map(r=>{const name=r.wheel.bonus||'Leaf',multiple=r.display_multiplier??0,summary=r.final_summary,mean=['HotSpot','StormBonus'].includes(r.wheel.bonus)&&summary,leafSkip=r.skipped&&name==='Leaf',missed=!r.skipped&&!r.participated&&name!=='Leaf',boost=r.wheel.boost;return `<div class="recent-entry" data-sequence="${r.sequence}"><div class="recent-round ${r.skipped?'was-skipped':''} ${missed?'has-missed':''}" data-bonus="${name}"><b title="${r.skipped?t('skipped'):signed(r.net)}" class="${leafSkip?'leaf-skip':r.skipped?'recent-skip':BigInt(r.net)<0n?'loss':'gain'}">${r.skipped?t('skipped'):signed(r.net)}</b><div class="recent-picture">${icons[name]}${boost>1?`<span class="recent-boost boost-${boostTier(boost)}">×${boost}</span>`:''}</div><strong class="recent-multiplier">${name==='Leaf'?'':multiplier(multiple)}</strong><small class="recent-mean">${mean?`<em>(${Number(summary.mean).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}×)</em>`:''}</small>${name!=='Leaf'&&r.wheel.number?`<span class="recent-number">#${r.wheel.number}</span>`:''}${missed?`<span class="missed-tag recent-missed">${t('notPlaying')}</span>`:''}</div></div>`;}).join('')||`<p class="no-history">${t('noHistory')}</p>`;}
 function renderWheel(assignments=[],wheel=null,labels=state?.wheel_numbers||Array.from({length:20},(_,i)=>i+1),flash={}){const canvas=$('roulette'),ctx=canvas.getContext('2d'),step=Math.PI*2/39,colors={BatteryCharger:'#45614b',MonsterMash:'#52436d',Fireball:'#784336',HotSpot:'#325a70',StormBonus:'#877036',Leaf:'#252e38'};ctx.clearRect(0,0,1000,1000);
@@ -171,6 +171,8 @@ async function newGame(){return action(async()=>{const response=await api('new_g
 function showHistory(){
   if(state?.pending||busy)return;
   showView('history-view');
+  if(historyData&&historySource==='picked'){ $('archive-status').hidden=true;$('archive-content').hidden=false;return; }
+  if(state?.completed_rounds)return openHistory('current');
   $('archive-content').hidden=true;
   $('archive-status').hidden=false;
   $('archive-status').textContent=t('chooseSave');
@@ -186,7 +188,7 @@ async function openHistory(source){
     catch(error){$('archive-status').textContent=t('chooseSave');throw error;}
   });
 }
-function renderHistory(){const r=historyData;if(!r)return;if(chartSave!==r.name){chartZoom=null;chartSave=r.name;}const s=r.summary;$('archive-note').textContent=t('archiveNote',{name:r.name,version:r.session.model_version});const cards=[['endingBalance',money(s.ending_balance)+' PTS'],['net',signed(s.net)],['totalWager',money(s.total_bet)+' PTS'],['totalPayout',money(s.total_payout)+' PTS'],['round',t('roundCounts',{all:s.rounds,paid:s.paid_rounds,skipped:s.skipped_rounds})],['return',s.gross_return===null?'—':(s.gross_return*100).toFixed(2)+'%'],['drawdown',money(s.max_drawdown)+' PTS'],['winningRounds',s.winning_paid_rounds+' / '+s.paid_rounds]];
+function renderHistory(){const r=historyData;if(!r)return;const s=r.summary;if(chartSave!==r.name){chartZoom=null;chartSave=r.name;chartEveryRound=s.rounds<=50000;detailedChart=null;}$('archive-note').textContent=t('archiveNote',{name:r.name,version:r.session.model_version});const cards=[['endingBalance',money(s.ending_balance)+' PTS'],['net',signed(s.net)],['totalWager',money(s.total_bet)+' PTS'],['totalPayout',money(s.total_payout)+' PTS'],['round',t('roundCounts',{all:s.rounds,paid:s.paid_rounds,skipped:s.skipped_rounds})],['return',s.gross_return===null?'—':(s.gross_return*100).toFixed(2)+'%'],['drawdown',money(s.max_drawdown)+' PTS'],['winningRounds',s.winning_paid_rounds+' / '+s.paid_rounds]];
   $('stats-cards').innerHTML=cards.map(([key,value])=>`<div class="stat-card"><small>${t(key)}</small><strong>${value}</strong></div>`).join('');$('stats-cards').children[1].classList.toggle('loss',BigInt(s.net)<0);$('compress-copy').hidden=historySource!=='picked'||r.version!==1;drawHistoryChart();
   $('distribution-summary').innerHTML=Object.keys(names).map(name=>{const v=s.outcomes[name];return `<div class="outcome-stat"><span class="outcome-percent" title="${t('occurrenceRate')}">${v.percent.toFixed(2)}%</span>${icons[name]}<b>${names[name]}</b><strong title="${t('outcomeCounts')}">${v.hits} (${v.boosted_hits})</strong><small>${t('maxMultiplier')}</small><span>${multiplier(v.max_multiplier)}</span><small>${t('maxWin')}</small><span>${money(v.max_payout)} PTS</span></div>`;}).join('')+`<div class="outcome-boosts">${t('boosts')}: ${Object.entries(s.boosts).map(([value,count])=>value+'× '+t('times',{count})).join(' / ')||t('none')}</div>`;
   $('return-distribution').innerHTML=s.return_distribution.map(bin=>`<div><b>${esc(bin.label)}</b><strong>${bin.count}</strong><span>${bin.percent.toFixed(2)}%</span></div>`).join('');
@@ -200,30 +202,45 @@ function cents(value){const s=String(value),[whole,fraction='']=s.replace('-',''
 function formatCents(n){const a=n<0n?-n:n;return (n<0n?'-':'')+money(a/100n)+'.'+String(a%100n).padStart(2,'0');}
 function decimalMoney(value){return formatCents(cents(value));}
 function renderAchievements(rows){const locale=language.replace('-','_');$('achievement-list').innerHTML=rows.map(row=>`<article class="achievement ${row.unlocked_at?'is-unlocked':''}"><div class="achievement-title"><b>${esc(row['name_'+locale])}</b><span title="${row.stars}">${'★'.repeat(row.stars)}</span></div><p>${esc(row['description_'+locale])}</p><small>${row.unlocked_at?t('unlocked')+' · '+esc(row.unlocked_at.slice(0,19).replace('T',' ')):t('locked')}</small></article>`).join('');$('achievement-count').textContent=rows.filter(row=>row.unlocked_at).length+'/'+rows.length;}
-function drawHistoryChart(){
-  const data=detailedChart||historyData.summary;
-  $('chart-mode').hidden=!historyData.chart_chunks;
-  $('chart-mode').textContent=t(detailedChart?'snapshotChart':'detailedChart');
-  renderChart(data.balance_series,data.counterfactual);
+function snapshotChartData(source){
+  const points=source.balance_series,indexes=points.map((point,index)=>({point,index})).filter(({point,index})=>index===0||point.sequence%100===0||index===points.length-1).map(({index})=>index);
+  return {balance_series:indexes.map(index=>points[index]),counterfactual:{...source.counterfactual,series:Object.fromEntries(['best','mean','worst'].map(key=>[key,indexes.map(index=>source.counterfactual.series[key][index])]))}};
 }
-async function toggleChartMode(){
-  if(detailedChart)detailedChart=null;
-  else{
+function chartDataForMode(){const source=chartEveryRound?(detailedChart||historyData.summary):historyData.summary;return chartEveryRound?source:snapshotChartData(source);}
+function drawHistoryChart(){
+  if(!historyData)return;
+  $('chart-every').textContent=t('detailedChart');$('chart-hundred').textContent=t('snapshotChart');
+  $('chart-every').classList.toggle('active',chartEveryRound);$('chart-hundred').classList.toggle('active',!chartEveryRound);
+  const data=chartDataForMode();renderChart(data.balance_series,data.counterfactual);
+}
+function zoomBounds(series){if(!chartZoom)return null;return {start:series[Math.max(0,Math.min(series.length-1,chartZoom.start))].sequence,end:series[Math.max(0,Math.min(series.length-1,chartZoom.end))].sequence};}
+function sequenceIndex(series,sequence,roundUp){let index=roundUp?series.findIndex(point=>point.sequence>=sequence):-1;if(!roundUp){for(let i=0;i<series.length&&series[i].sequence<=sequence;i++)index=i;}return index<0?series.length-1:index;}
+async function setChartMode(everyRound){
+  if(!historyData||chartEveryRound===everyRound)return;
+  const before=chartDataForMode().balance_series,bounds=zoomBounds(before),wasEveryRound=chartEveryRound;
+  if(everyRound&&historyData.chart_chunks&&!detailedChart){
     const source=historyData.summary,series={},actual=[source.balance_series[0]];
     for(const key of ['best','mean','worst'])series[key]=[source.counterfactual.series[key][0]];
     for(let i=0;i<historyData.chart_chunks;i++){
-      $('chart-mode').textContent=t('loadingSave')+' '+(i+1)+'/'+historyData.chart_chunks;
+      $('chart-every').textContent=t('loadingSave')+' '+(i+1)+'/'+historyData.chart_chunks;
       const chunk=await api('chart_chunk',i);
       for(const [sequence,balance,skipped,total_bet,best,mean,worst] of JSON.parse(chunk.rows)){
         actual.push({sequence,balance,skipped,total_bet});
-        series.best.push({sequence,balance:best});
-        series.mean.push({sequence,balance:mean});
-        series.worst.push({sequence,balance:worst});
+        series.best.push({sequence,balance:best});series.mean.push({sequence,balance:mean});series.worst.push({sequence,balance:worst});
       }
     }
     detailedChart={balance_series:actual,counterfactual:{...source.counterfactual,series}};
   }
-  chartZoom=null;drawHistoryChart();
+  chartEveryRound=everyRound;
+  if(bounds){
+    const after=chartDataForMode().balance_series;
+    let start=bounds.start,end=bounds.end;
+    if(wasEveryRound&&!everyRound){start=Math.floor(start/100)*100;end=Math.ceil(end/100)*100;}
+    chartZoom={start:sequenceIndex(after,start,false),end:sequenceIndex(after,end,true)};
+    if(chartZoom.end<=chartZoom.start)chartZoom.end=Math.min(after.length-1,chartZoom.start+1);
+    if(chartZoom.start===0&&chartZoom.end===after.length-1)chartZoom=null;
+  }
+  drawHistoryChart();
 }
 function fixedRtpSeries(series,percent){let wager=0n;const rate=BigInt(percent.replace('.',''))-10000n,opening=cents(series[0].balance)*100n;return series.map((p,i)=>{if(p.cumulative_bet!==undefined)wager=BigInt(p.cumulative_bet);else if(i&&!p.skipped)wager+=BigInt(p.total_bet||0);const numerator=opening+wager*rate,absolute=((numerator<0n?-numerator:numerator)+50n)/100n,value=numerator<0n?-absolute:absolute;return {...p,balance:(value<0n?'-':'')+String(absolute/100n)+'.'+String(absolute%100n).padStart(2,'0')};});}
 function timelineStart(actual,alternate){const index=alternate.findIndex((p,i)=>cents(p.balance)!==cents(actual[i].balance));return index<0?-1:Math.max(0,index-1);}
@@ -296,7 +313,7 @@ async function boot(){const resize=new ResizeObserver(entries=>entries.forEach(e
   $('extreme-progress-dialog').addEventListener('cancel',e=>e.preventDefault());$('close-extreme-summary').addEventListener('click',()=>$('extreme-summary-dialog').close());for(const id of ['extreme-round-options','drunk-round-options'])$(id).addEventListener('click',e=>{const button=e.target.closest('[data-extreme-rounds]');if(!button)return;$('auto-dialog').close();extremeAutoSpin(Number(button.dataset.extremeRounds));});
   $('auto-spin').addEventListener('click',()=>toggleAutoSpin());$('auto-more').addEventListener('click',()=>$('auto-dialog').showModal());$('close-auto').addEventListener('click',()=>$('auto-dialog').close());$('auto-round-options').addEventListener('click',e=>{const button=e.target.closest('[data-auto-rounds]');if(!button)return;$('auto-dialog').close();toggleAutoSpin(Number(button.dataset.autoRounds));});$('spin').addEventListener('click',()=>spinRound(false));$('skip').addEventListener('click',()=>spinRound(true));$('play-tab').addEventListener('click',showPlay);$('back-play').addEventListener('click',showPlay);$('history-tab').addEventListener('click',showHistory);$('open-save').onclick=()=>openHistory('picked');$('open-current').onclick=()=>openHistory('current');
   ['kind-filter','bonus-filter'].forEach(id=>$(id).addEventListener('change',()=>{historyPage=0;action(loadHistory);}));$('prev-page').addEventListener('click',()=>{if(historyPage>0){historyPage--;action(loadHistory);}});$('next-page').addEventListener('click',()=>{if(historyData&&historyPage+1<historyData.pages){historyPage++;action(loadHistory);}});
-  $('chart-mode').onclick=()=>action(toggleChartMode);
+  $('chart-every').onclick=()=>action(()=>setChartMode(true));$('chart-hundred').onclick=()=>action(()=>setChartMode(false));
   $('compress-copy').onclick=()=>action(async()=>{
     $('compress-copy').textContent=t('loadingSave');
     try{const copy=await api('compress_copy');$('compress-copy').hidden=true;$('archive-note').textContent=t('copyReady',{path:copy.path});}

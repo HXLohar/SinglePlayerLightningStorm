@@ -1,3 +1,11 @@
+## Windows 下载 / Download
+
+从 [公开 Releases](https://github.com/HXLohar/SinglePlayerLightningStorm/releases/latest) 下载 `LightningStorm.exe`，双击即可运行，不需要安装 Python，也不会显示命令行窗口。适用于 Windows 10/11 x64，需要 Microsoft Edge WebView2 Runtime（多数系统已安装）。
+
+Download `LightningStorm.exe` from the [latest public release](https://github.com/HXLohar/SinglePlayerLightningStorm/releases/latest) and double-click to play. No Python installation or console window. Requires Windows 10/11 x64 and Microsoft Edge WebView2 Runtime.
+
+EXE 版存档、成就和偏好保存在 `%LOCALAPPDATA%\SinglePlayerLightningStorm\saves`；源代码版的 `saves` 不会自动迁移。构建方式见 [Windows 打包说明](docs/WINDOWS_RELEASE.md)。
+
 Lightning storm live. (Or some players call it [lightning scam], which I partially agree)
 On average, every bet takes more than a minute to settle.
 Evil leaf? Not again! It's already 10 times in a row! Yeah that's how you lose 200x+ in 10 minutes, and it's painful.

@@ -3,8 +3,8 @@ const languages=['zh-Hans','zh-Hant','en','es'];
 let language='en';
 // Each row is Simplified Chinese, Traditional Chinese, English, Spanish.
 const messages={
-  detailedChart:['逐回合详细版','逐回合詳細版','Every round','Cada ronda'],
-  snapshotChart:['每 100 回合快照','每 100 回合快照','Every 100 rounds','Cada 100 rondas'],
+  detailedChart:['每回合','每回合','Every round','Cada ronda'],
+  snapshotChart:['每100回合','每100回合','Every 100 rounds','Cada 100 rondas'],
   compressCopy:['生成压缩副本','建立壓縮副本','Compress a copy','Comprimir una copia'],
   copyReady:['副本已保存至 {path}','副本已儲存至 {path}','Copy saved to {path}','Copia guardada en {path}'],
   openSave:['打开存档…','開啟存檔…','Open save…','Abrir archivo…'],
